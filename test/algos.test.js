@@ -135,6 +135,7 @@ const solves = {
   fat: p => { const ch=P3.fatChain(p); assert.deepEqual(ch,p.ask==="arq1"?p.A:p.B); },
   inode: p => { const r=P3.inodeBlock(p); assert.equal(r.L,p.L); assert.ok(Number.isInteger(r.disk)); },
   niveis: p => { assert.equal(p.items.length,5); assert.ok(p.items.every(it=>LV_FIXTURE.includes(it))); },
+  inodemax: p => { const r=P3.inodeMax(p); assert.ok(Number.isInteger(r.kb)); assert.ok(Number.isInteger(r.blocks)); },
   seek: p => { const s=P3.seekTime(p); assert.ok(Number.isInteger(s.ms)); assert.ok(s.path.length>p.reqs.length); },
 };
 test("geradores sempre têm solução", () => {
@@ -170,4 +171,36 @@ test("GEN.seek: inteiros, parâmetros no conjunto e sem empate no SSTF", () => {
     assert.ok(p.reqs.every(r=>r>=0&&r<=p.max));
     if(p.alg==="SSTF"){ let pos=p.head, left=p.reqs.slice(); while(left.length){ left.sort((a,b)=>Math.abs(a-pos)-Math.abs(b-pos)); if(left.length>1) assert.notEqual(Math.abs(left[0]-pos),Math.abs(left[1]-pos)); pos=left.shift(); } }
   }
+});
+
+test("tamanho máximo com i-nodo: exemplos", () => {
+  assert.deepEqual(P3.inodeMax({block:1024,addr:4,direct:10,levels:1}),{n:256,blocks:266,kb:266});
+  assert.equal(P3.inodeMax({block:512,addr:2,direct:10,levels:1}).kb,133);
+  assert.equal(P3.inodeMax({block:1024,addr:4,direct:10,levels:3}).blocks,10+256+65536+16777216);
+  assert.equal(P3.inodeMax({block:1024,addr:4,direct:10,levels:2}).blocks,10+256+65536);
+});
+test("GEN.inodemax: kb sempre inteiro e parâmetros no conjunto", () => {
+  const rand=P3.makeRng(2026);
+  for (let i=0;i<500;i++) {
+    const p=P3.GEN.inodemax(rand), r=P3.inodeMax(p);
+    assert.ok(Number.isInteger(r.kb)&&Number.isInteger(r.blocks)&&Number.isInteger(r.n));
+    assert.ok([512,1024,2048,4096].includes(p.block)&&[2,4].includes(p.addr)&&[8,10,12].includes(p.direct)&&[1,2,3].includes(p.levels));
+  }
+});
+test("parseKB: número puro é KB, unidade vira KB", () => {
+  assert.equal(P3.parseKB("266"),266);
+  assert.equal(P3.parseKB("266 KB"),266);
+  assert.equal(P3.parseKB("266kb"),266);
+  assert.equal(P3.parseKB("1 MB"),1024);
+  assert.equal(P3.parseKB("2048 bytes"),2);
+  assert.equal(P3.parseKB("1.024"),1024);
+  assert.ok(Number.isNaN(P3.parseKB("abc")));
+  assert.ok(Number.isNaN(P3.parseKB("")));
+});
+test("sizeLabel: KB, MB e GB binários com vírgula", () => {
+  assert.equal(P3.sizeLabel(266),"266 KB");
+  assert.equal(P3.sizeLabel(1024),"1,00 MB");
+  assert.equal(P3.sizeLabel(65802),"64,26 MB");
+  assert.equal(P3.sizeLabel(1024*1024*8),"8,00 GB");
+  assert.equal(P3.sizeLabel(1024*1024+10486),"1,01 GB");
 });

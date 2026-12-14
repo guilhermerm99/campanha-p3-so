@@ -348,6 +348,28 @@ DRILLS.inode={name:"Bloco via i-nodo",area:"arq",xp:20,desc:"Byte do arquivo →
      return {frac:([o1,o2].filter(Boolean).length)/2, exp}; },done);
  }};
 
+/* ---- tamanho máximo de arquivo (i-nodo) */
+DRILLS.inodemax={name:"Tamanho máximo (i-nodo)",area:"arq",xp:20,desc:"Diretos + indireto simples, duplo e triplo: quantos blocos e qual o tamanho máximo do arquivo.",
+ gen(){ return P3.GEN.inodemax(Math.random); },
+ render(p,box,done){
+   const fmt=x=>x.toLocaleString("pt-BR"), blk=p.block>=1024?(p.block/1024)+" KB":p.block+" bytes";
+   const ind=["um indireto simples","um indireto simples e um duplo","um indireto simples, um duplo e um triplo"][p.levels-1];
+   box.append(h("p",{class:"prompt"},`Blocos de ${blk}, endereços de ${p.addr} bytes. O i-nodo tem ${p.direct} endereços diretos, ${ind}. Qual o número máximo de blocos de um arquivo e qual o tamanho máximo, em KB?`));
+   const fB=field("Nº máximo de blocos","im-b"), fK=field("Tamanho máximo (KB)","im-k");
+   box.append(h("div",{class:"fields"},fB.el,fK.el));
+   checkBtn(box,()=>{
+     const r=P3.inodeMax(p);
+     const o1=P3.parseNum(fB.input.value)===r.blocks, o2=P3.parseKB(fK.input.value)===r.kb; mark(fB.input,o1); mark(fK.input,o2);
+     const terms=[["diretos",p.direct],["simples",r.n]]; if(p.levels>=2) terms.push(["duplo",r.n**2]); if(p.levels>=3) terms.push(["triplo",r.n**3]);
+     const sum=[p.direct,r.n,...(p.levels>=2?[`${r.n}²`]:[]),...(p.levels>=3?[`${r.n}³`]:[])].join(" + ");
+     let exp=`Endereços por bloco: n = ${p.block} ÷ ${p.addr} = <b>${fmt(r.n)}</b>.<br>Blocos: <span class="mono">${p.levels>=2?sum+" = ":""}${terms.map(t=>fmt(t[1])).join(" + ")} = <b>${fmt(r.blocks)}</b></span>.<br>Tamanho: <span class="mono">${fmt(r.blocks)} × ${blk} = <b>${fmt(r.kb)} KB</b></span>`;
+     if(r.kb>=1024) exp+=` (${P3.sizeLabel(r.kb)})`;
+     exp+=".";
+     if(p.levels>=2){ const top=terms[terms.length-1], topKb=top[1]*p.block/1024; exp+=`<br>O termo que domina é o ${top[0]==="duplo"?"n²":"n³"}: ${fmt(top[1])} blocos, cerca de ${P3.sizeLabel(topKb)}, quase todo o total.`; }
+     return {frac:([o1,o2].filter(Boolean).length)/2, exp};
+   },done);
+ }};
+
 /* ---- perguntas de conceito */
 DRILLS.quiz={name:"Perguntas de conceito",area:"all",xp:10,desc:"Múltipla escolha com o vocabulário dos slides.",
  gen(area){ const pool=QUIZ.filter(q=>!area||area==="all"||q.a===area); const q=pick(pool); return {q, order:shuffle(q.o.map((_,i)=>i))}; },

@@ -145,6 +145,25 @@ function inodeBlock(p){
   return {L, disk: L<10 ? p.direct[L] : p.indList[L-10]};
 }
 
+/* ---- tamanho máximo de arquivo: diretos + indireto simples/duplo/triplo; n = endereços por bloco */
+function inodeMax({block,addr,direct,levels}){
+  const n=block/addr;
+  const blocks=direct+n+(levels>=2?n**2:0)+(levels>=3?n**3:0);
+  return {n,blocks,kb:blocks*block/1024};
+}
+/* campo em KB: número puro é KB; com unidade ("266 KB", "1 MB", "2048 bytes") parseNum devolve bytes, então volta para KB */
+function parseKB(s){
+  const v=parseNum(s);
+  return /[a-z]/i.test(String(s==null?"":s)) ? v/1024 : v;
+}
+/* KB → texto em KB, MB ou GB (unidades binárias, 2 casas, vírgula decimal) */
+function sizeLabel(kb){
+  const f=x=>x.toFixed(2).replace(".",",");
+  if(kb>=1024*1024) return f(kb/1024/1024)+" GB";
+  if(kb>=1024) return f(kb/1024)+" MB";
+  return kb+" KB";
+}
+
 /* ============================================================ geradores
    Cada um é (rand, ...args) → p, no formato que o render do treino espera. */
 const GEN={};
@@ -221,6 +240,12 @@ GEN.seek=function(rand){
   }
 };
 
+// block/addr sempre dá n inteiro; com bloco de 512 o total de blocos é par, então o KB é inteiro.
+GEN.inodemax=function(rand){
+  const pick=pickWith(rand);
+  return {block:pick([512,1024,2048,4096]), addr:pick([2,4]), direct:pick([8,10,12]), levels:pick([1,2,3])};
+};
+
 GEN.pos=function(rand){
   const rnd=rndWith(rand), pick=pickWith(rand);
   const content="AbcdefghijKLMNOPQRST"; const ops=[["open"]]; let n=rnd(3,4);
@@ -255,7 +280,7 @@ GEN.niveis=function(rand,tasks){
 const API={
   makeRng, rndWith, pickWith, shuffleWith,
   parseNum,
-  translate, multi, simulate, victimSolve, diskOrder, seekTime, posRun, fatChain, inodeBlock,
+  translate, multi, simulate, victimSolve, diskOrder, seekTime, posRun, fatChain, inodeBlock, inodeMax, parseKB, sizeLabel,
   GEN,
 };
 (typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);

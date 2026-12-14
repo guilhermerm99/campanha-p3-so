@@ -135,6 +135,7 @@ const solves = {
   fat: p => { const ch=P3.fatChain(p); assert.deepEqual(ch,p.ask==="arq1"?p.A:p.B); },
   inode: p => { const r=P3.inodeBlock(p); assert.equal(r.L,p.L); assert.ok(Number.isInteger(r.disk)); },
   niveis: p => { assert.equal(p.items.length,5); assert.ok(p.items.every(it=>LV_FIXTURE.includes(it))); },
+  livres: p => { const r=P3.freeSpace(p); assert.ok(Number.isInteger(r.total)&&Number.isInteger(r.perBlock)&&r.perBlock>0); assert.ok(Number.isInteger(p.free)&&p.free>=1&&p.free<=r.total); },
   inodemax: p => { const r=P3.inodeMax(p); assert.ok(Number.isInteger(r.kb)); assert.ok(Number.isInteger(r.blocks)); },
   seek: p => { const s=P3.seekTime(p); assert.ok(Number.isInteger(s.ms)); assert.ok(s.path.length>p.reqs.length); },
 };
@@ -203,4 +204,28 @@ test("sizeLabel: KB, MB e GB binários com vírgula", () => {
   assert.equal(P3.sizeLabel(65802),"64,26 MB");
   assert.equal(P3.sizeLabel(1024*1024*8),"8,00 GB");
   assert.equal(P3.sizeLabel(1024*1024+10486),"1,01 GB");
+});
+
+test("freeSpace: números do livro (1 TB, bloco de 1 KB, endereço de 4 bytes)", () => {
+  const r=P3.freeSpace({diskBytes:2**40,block:1024,addr:4,free:2**30});
+  assert.equal(r.total,2**30);
+  assert.equal(r.bitmapBlocks,131072);
+  assert.equal(r.perBlock,255);
+  assert.equal(r.listBlocks,4210753);
+  assert.equal(r.smaller,"bitmap");
+  assert.equal(P3.freeSpace({diskBytes:2**40,block:1024,addr:4,free:1000}).smaller,"lista");
+});
+test("freeSpace: empate só quando os dois valem o mesmo", () => {
+  // total 8192 blocos de 512 B: mapa = ceil(8192/4096) = 2; perBlock = 127; free 254 → 2 blocos de lista
+  const r=P3.freeSpace({diskBytes:8192*512,block:512,addr:4,free:254});
+  assert.equal(r.bitmapBlocks,2); assert.equal(r.listBlocks,2); assert.equal(r.smaller,"empate");
+  assert.equal(P3.freeSpace({diskBytes:8192*512,block:512,addr:4,free:255}).smaller,"bitmap");
+});
+test("GEN.livres: parâmetros no conjunto e free inteiro entre 1 e total", () => {
+  const rand=P3.makeRng(7);
+  for (let i=0;i<500;i++) {
+    const p=P3.GEN.livres(rand), r=P3.freeSpace(p);
+    assert.ok([2**30,16*2**30,256*2**30,2**40].includes(p.diskBytes)&&[512,1024,4096].includes(p.block)&&p.addr===4);
+    assert.ok(Number.isInteger(r.total)&&Number.isInteger(p.free)&&p.free>=1&&p.free<=r.total);
+  }
 });

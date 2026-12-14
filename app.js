@@ -1,4 +1,5 @@
 "use strict";
+const {QUIZ,CARDS,LV,LV_FULL,LV_TASKS,MISSIONS}=P3;
 /* ============================================================ utilidades */
 const $ = (s, el=document) => el.querySelector(s);
 const h = (tag, attrs={}, ...kids) => {
@@ -75,18 +76,6 @@ function examDate(){ const d=(S.prefs&&S.prefs.examDate)||DEFAULT_EXAM_DATE; ret
 function isoAdd(iso,n){ const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function fmtDay(iso){ const d=new Date(iso+"T12:00:00"); return DOW[d.getDay()]+" "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0"); }
 function missionDate(m){ const e=examDate(); return e? isoAdd(e,m.off) : ""; }
-const MISSIONS=[
- {id:"seg", off:-4, label:"Dia 1", title:"Paginação e tabelas", tag:"mem",
-  tasks:[["trad",3,"Traduzir 3 endereços virtuais"],["multi",3,"Ler 3 tabelas de 2 níveis (x e y)"],["quiz:mem",5,"Acertar 5 perguntas de memória"],["cartas:mem",6,"Revisar 6 cartas de memória"]]},
- {id:"ter", off:-3, label:"Dia 2", title:"Substituição de páginas", tag:"mem",
-  tasks:[["subst",4,"Simular 4 strings de referência"],["vitima",4,"Escolher a vítima em 4 tabelas"],["quiz:mem",5,"Acertar 5 perguntas de memória"],["cartas:mem",6,"Revisar 6 cartas de memória"]]},
- {id:"qua", off:-2, label:"Dia 3", title:"Arquivos", tag:"arq",
-  tasks:[["pos",3,"Acompanhar 3 posições correntes"],["fat",2,"Seguir 2 cadeias na tabela de blocos"],["inode",3,"Achar 3 blocos via i-nodo"],["quiz:arq",5,"Acertar 5 perguntas de arquivos"],["cartas:arq",6,"Revisar 6 cartas de arquivos"]]},
- {id:"qui", off:-1, label:"Dia 4", title:"E/S, disco e clock", tag:"es",
-  tasks:[["disco",4,"Ordenar 4 filas do braço do disco"],["niveis",2,"Classificar 2 rodadas de níveis de E/S"],["quiz:es",5,"Acertar 5 perguntas de E/S"],["cartas:es",6,"Revisar 6 cartas de E/S"]]},
- {id:"sex", off:0, label:"Dia da prova", title:"Dia da prova", tag:"all",
-  tasks:[["simulado",1,"Fazer 1 simulado de aquecimento"],["cartas:any",8,"Revisar 8 cartas de qualquer tema"]]},
-];
 function todayMission(){
   if(!examDate()) return MISSIONS[0];
   const t=todayISO(); const m=MISSIONS.find(x=>missionDate(x)===t);
@@ -109,89 +98,8 @@ function credit(keys){
 }
 
 /* ============================================================ banco de perguntas */
-const QUIZ=[
- // memória
- {a:"mem",q:"Quem traduz o endereço virtual em endereço físico durante a execução?",o:["O compilador","A MMU, usando a tabela de páginas","O escalonador","O driver de disco"],c:1,e:"A MMU (Memory Management Unit) é o hardware que faz a tradução a cada acesso, consultando a tabela de páginas."},
- {a:"mem",q:"Na paginação pura, que tipo de fragmentação existe?",o:["Só externa","Só interna, na última página","Interna e externa","Nenhuma"],c:1,e:"Qualquer frame livre serve para qualquer página, então não há externa. Sobra em média meia página na última página: fragmentação interna."},
- {a:"mem",q:"Uma tabela de páginas invertida tem uma entrada para cada…",o:["página virtual do processo","frame da memória física","segmento","processo do sistema"],c:1,e:"Por isso ela cresce com a memória física, não com o espaço virtual. Ex.: 32 bits reais e páginas de 8K → 2^19 entradas."},
- {a:"mem",q:"Endereço virtual de 48 bits, páginas de 8K. Quantas entradas tem a tabela convencional?",o:["2^13","2^19","2^35","2^48"],c:2,e:"8K = 2^13 de deslocamento. Sobram 48 − 13 = 35 bits de página → 2^35 entradas (questão 4 da lista)."},
- {a:"mem",q:"O que o TLB guarda?",o:["Páginas modificadas à espera do disco","Entradas da tabela de páginas usadas recentemente, numa memória associativa da MMU","A lista de frames livres","O working set de cada processo"],c:1,e:"Com a tabela em memória, cada acesso custaria dois acessos. O TLB guarda os mapeamentos recentes para traduzir direto."},
- {a:"mem",q:"No NRU, uma página com R = 0 e M = 1 está em qual classe?",o:["Classe 0","Classe 1","Classe 2","Classe 3"],c:1,e:"Classe = 2·R + M. R=0, M=1 → classe 1. Ela existe porque o relógio zera R periodicamente, mas nunca zera M."},
- {a:"mem",q:"Qual algoritmo sofre da anomalia de Belady?",o:["LRU","Ótimo","FIFO","NFU com aging"],c:2,e:"No FIFO, aumentar o número de frames pode aumentar as faltas (exemplo do slide: 9 faltas com 3 frames, 10 com 4). LRU e ótimo são algoritmos de pilha e não sofrem disso."},
- {a:"mem",q:"Na segunda chance, o que acontece com a página mais antiga se R = 1?",o:["É retirada mesmo assim","R é zerado e ela vai para o fim da fila, como se tivesse acabado de chegar","Ela é travada (lock) na memória","Ela vai para a classe 0 do NRU"],c:1,e:"Se todas tiverem R = 1, o algoritmo dá a volta zerando os bits e acaba tirando a primeira: vira FIFO puro."},
- {a:"mem",q:"Qual a diferença entre segunda chance e relógio?",o:["O relógio usa o bit M e a segunda chance não","A decisão é a mesma; o relógio usa uma lista circular com ponteiro em vez de mover páginas na fila","O relógio é o LRU exato","A segunda chance é global e o relógio é local"],c:1,e:"Mesmo resultado, implementação mais barata: só o ponteiro anda."},
- {a:"mem",q:"Qual o principal defeito do NFU?",o:["Precisa de hardware especial","Nunca esquece: páginas muito usadas no passado ficam, mesmo sem uso recente","Sofre da anomalia de Belady","Ignora o bit R"],c:1,e:"O aging corrige isso deslocando o contador para a direita e colocando R à esquerda, dando peso ao uso recente."},
- {a:"mem",q:"Trashing (ultrapaginação) acontece quando…",o:["a tabela de páginas não cabe no TLB","a memória dada ao processo é menor que o working set dele","o disco está fragmentado","um processo usa páginas compartilhadas"],c:1,e:"O processo passa mais tempo trazendo páginas do disco do que executando."},
- {a:"mem",q:"Com substituição local, o que pode acontecer se o working set de um processo crescer?",o:["Nada, ele pega frames de outros processos","Trashing, mesmo havendo frames sobrando em outros processos","A MMU aumenta o tamanho da página","O SO troca para segmentação"],c:1,e:"Local = fração fixa de memória por processo. Por isso, em geral, os algoritmos globais funcionam melhor."},
- {a:"mem",q:"Páginas pequenas, em relação a páginas grandes, têm…",o:["tabela menor e mais fragmentação interna","tabela maior e menos fragmentação interna","tabela menor e menos fragmentação interna","o mesmo custo"],c:1,e:"Custo ≈ s·e/p (tabela) + p/2 (fragmentação). O ótimo do livro é p = √(2·s·e)."},
- {a:"mem",q:"No tratamento de page fault, o que acontece se a página escolhida para sair tem M = 1?",o:["É descartada","É escrita no disco antes de o frame ser reutilizado","O processo é morto","A falta é ignorada"],c:1,e:"M = 1 significa que a cópia em memória é diferente da do disco. Enquanto ela é escrita, outro processo roda."},
- {a:"mem",q:"Depois que a página chega do disco, qual instrução o processo executa?",o:["A seguinte à que causou a falta","A mesma instrução que causou a falta, reexecutada","A primeira do programa","A rotina de tratamento de sinais"],c:1,e:"O PC volta para a instrução que falhou (backup de instrução) e ela é reexecutada, agora sem falta."},
- {a:"mem",q:"O que é compactação de memória?",o:["Comprimir páginas com zip","Mover os processos para juntar os buracos livres num só","Reduzir o tamanho da tabela de páginas","Trocar páginas para o swap"],c:1,e:"Resolve a fragmentação externa, mas custa caro: durante a movimentação nenhum processo executa."},
- {a:"mem",q:"Na segmentação pura, que fragmentação aparece?",o:["Interna","Externa (checkerboarding)","Nenhuma","Só no swap"],c:1,e:"Segmentos têm tamanho variável; com entradas e saídas sobram lacunas entre eles. Resolve-se com compactação."},
- // arquivos
- {a:"arq",q:"Na alocação contígua, o que o diretório precisa guardar para achar todos os blocos?",o:["A lista de todos os blocos","O bloco inicial e o tamanho","O número do i-nodo","Só o primeiro bloco"],c:1,e:"Como os blocos são consecutivos, o bloco k é início + k."},
- {a:"arq",q:"Que fragmentação a alocação contígua causa no disco?",o:["Interna","Externa","Nenhuma","Só de diretórios"],c:1,e:"Ao remover arquivos ficam buracos entre os outros, onde um arquivo novo pode não caber."},
- {a:"arq",q:"Qual a principal desvantagem da lista encadeada com tabela geral de blocos (FAT)?",o:["Acesso aleatório lento","A tabela inteira precisa ficar em memória o tempo todo","Fragmentação externa","Só serve para CD-ROM"],c:1,e:"Uma entrada por bloco do disco. Disco de 1 TB com blocos de 1 KB → cerca de 1 bilhão de entradas."},
- {a:"arq",q:"Vantagem dos i-nodos sobre a tabela geral de blocos:",o:["Não precisam de blocos indiretos","Só os i-nodos dos arquivos abertos precisam estar em memória","Eliminam a fragmentação interna","São mais simples que a contígua"],c:1,e:"A memória gasta é proporcional ao número de arquivos abertos, não ao tamanho do disco."},
- {a:"arq",q:"No Unix, uma entrada de diretório guarda…",o:["nome e lista de blocos","nome e número do i-nodo","nome, atributos e tamanho","só o i-nodo"],c:1,e:"2 bytes de i-nodo + 14 bytes de nome (slide do Unix). Atributos e blocos ficam no i-nodo."},
- {a:"arq",q:"No mapa de bits dos slides, um bloco livre é marcado com…",o:["0","1","−1","o número do próximo bloco"],c:1,e:"Slide: livre = 1, alocado = 0. (O livro diz que pode ser o contrário; na prova use a convenção do slide.)"},
- {a:"arq",q:"Na verificação de consistência por blocos, um bloco com 0 em uso e 0 em livres é…",o:["bloco duplicado","bloco perdido: vai para a lista de livres","bloco usado e livre","consistente"],c:1,e:"Consistente = 1 em um contador e 0 no outro. Perdido: os dois zerados → adiciona à lista de livres."},
- {a:"arq",q:"Por que blocos críticos (i-nodos, diretórios) são escritos no disco imediatamente?",o:["Para liberar a cache","Porque uma queda com eles só na cache deixaria o sistema de arquivos inconsistente","Porque são maiores","Porque o LRU os ignora"],c:1,e:"Blocos de dados podem esperar o daemon ou o sync; estruturas de controle não."},
- {a:"arq",q:"Depois de open, read(fd,buf,4) e write(fd,buf,1), a posição corrente é…",o:["1","4","5","0"],c:2,e:"open começa em 0; o read avança 4; o write avança 1. Total 5."},
- {a:"arq",q:"O que a operação OPEN retorna?",o:["O conteúdo do arquivo","Um descritor de arquivo, usado nas operações seguintes","O número do primeiro bloco","O caminho absoluto"],c:1,e:"Ela mapeia a entrada da tabela de arquivos na tabela de descritores do processo."},
- {a:"arq",q:"Na operação MAP (arquivo mapeado na memória), leitura e escrita são feitas…",o:["com read e write","por acessos normais à memória (LOAD e STORE) a partir do ponteiro retornado","pelo driver de disco diretamente","só por append"],c:1,e:"MAP equivale ao OPEN, mas retorna um ponteiro para o início do arquivo."},
- {a:"arq",q:"I-nodo com 10 endereços diretos e um indireto simples com 256 endereços, blocos de 1 KB. Tamanho máximo do arquivo?",o:["10 KB","256 KB","266 KB","2560 KB"],c:2,e:"(10 + 256) blocos × 1 KB = 266 KB."},
- {a:"arq",q:"Backup incremental copia…",o:["todos os arquivos","só os arquivos alterados desde o último backup","só os diretórios","os blocos ruins"],c:1,e:"Comum: total por semana e incrementais diários. Para restaurar: total + cada incremental na ordem."},
- {a:"arq",q:"Blocos de alocação muito grandes (ex.: um cilindro) causam…",o:["tabela de blocos maior","mais fragmentação interna no último bloco","fragmentação externa","perda de consistência"],c:1,e:"Grande: tabela pequena, muita perda no último bloco. Pequeno: o inverso. O usual é 512 bytes a 2K."},
- // e/s
- {a:"es",q:"O SO programa…",o:["o dispositivo (parte mecânica)","a controladora (parte eletrônica)","o barramento","o oscilador"],c:1,e:"A controladora recebe os comandos nos seus registradores e interrompe a CPU ao final."},
- {a:"es",q:"Com DMA, quando a CPU é interrompida?",o:["A cada byte","Quando o contador de bytes chega a zero","Nunca","A cada setor lido do disco"],c:1,e:"A controladora copia o buffer para a memória, incrementando o endereço e decrementando o contador. Contador = 0 → interrupção."},
- {a:"es",q:"E/S programada usa…",o:["DMA","espera ocupada (polling) da CPU","interrupção por caractere","buffer cache"],c:1,e:"A CPU fica testando o registrador de estado até o dispositivo aceitar o próximo dado."},
- {a:"es",q:"Converter um inteiro binário para ASCII antes de imprimir é feito em qual nível?",o:["Driver","E/S independente de dispositivo","Software de usuário (ex.: printf)","Manipulador de interrupção"],c:2,e:"Exercício 14 do cap. 5 do Tanenbaum; a Figura 5.17 põe 'formatar E/S' nos processos do usuário."},
- {a:"es",q:"Calcular cilindro, trilha, setor e cabeça para ler um bloco é tarefa do…",o:["software de usuário","software independente de dispositivo","driver de dispositivo","manipulador de interrupção"],c:2,e:"Depende da geometria do disco, logo é código dependente do hardware: driver."},
- {a:"es",q:"Qual dos três tempos de acesso ao disco costuma dominar?",o:["Transferência","Latência rotacional","Seek","Interrupção"],c:2,e:"Por isso os algoritmos de escalonamento do braço tentam reduzir o seek."},
- {a:"es",q:"Qual algoritmo do braço pode causar starvation?",o:["FCFS","SSTF","SCAN","C-LOOK"],c:1,e:"Ele sempre escolhe o mais próximo; com o disco carregado, pedidos nos extremos esperam indefinidamente."},
- {a:"es",q:"Diferença entre SCAN e LOOK:",o:["O LOOK não muda de direção","O SCAN vai até o fim do disco antes de voltar; o LOOK volta no último pedido","O LOOK atende o mais próximo","O SCAN só atende numa direção"],c:1,e:"O 'elevador' do Tanenbaum é o LOOK da professora."},
- {a:"es",q:"No C-SCAN, depois de chegar ao fim do disco o braço…",o:["volta atendendo pedidos","volta ao início sem atender e continua no mesmo sentido","para","escolhe o pedido mais próximo"],c:1,e:"Atende sempre no mesmo sentido: menos variação no tempo de resposta."},
- {a:"es",q:"Clock programável: o que acontece quando o contador chega a 0?",o:["O oscilador para","O clock interrompe a CPU","O registrador é zerado","O processo termina"],c:1,e:"No modo onda quadrada, o registrador é copiado de novo para o contador automaticamente (tiques periódicos)."},
- {a:"es",q:"Como o SO sabe que uma operação de E/S terminou?",o:["Pergunta ao usuário","Por uma interrupção da controladora; o processo bloqueado volta para ready","Pelo bit M","Pelo TLB"],c:1,e:"O manipulador de interrupção trata o fim da operação e desbloqueia o processo."},
- {a:"es",q:"Dispositivo de bloco é aquele que…",o:["trabalha com unidades de tamanho variável","guarda informação em blocos de tamanho fixo, com acesso direto","só faz saída","não usa controladora"],c:1,e:"Disco é de bloco; terminal, impressora e mouse são de caractere. O clock não é nenhum dos dois."},
- {a:"es",q:"Quantum de 500 oscilações num clock de 500 MHz dura…",o:["1 ns","1 µs","1 ms","500 ms"],c:1,e:"500 MHz → cada oscilação dura 2 ns. 500 × 2 ns = 1000 ns = 1 µs."},
-];
 
 /* ============================================================ cartas (respostas de prova) */
-const CARDS=[
- {id:"c1",a:"mem",q:"Diferença entre overlay e memória virtual",r:"No overlay, o programador divide o programa em módulos e o SO carrega e libera esses módulos. Na memória virtual, a divisão em unidades menores e o gerenciamento ficam por conta do SO, que carrega só o que é necessário."},
- {id:"c2",a:"mem",q:"Função da MMU",r:"Hardware que traduz endereços virtuais em físicos a cada acesso, usando a tabela de páginas. Se a página não está presente, gera um trap (page fault) para o SO."},
- {id:"c3",a:"mem",q:"Tratamento de page fault (do trap até voltar a executar)",r:"1. A MMU vê o bit de presença = 0 e gera trap; o hardware salva o PC.\n2. Rotina em assembly salva os registradores e chama o SO.\n3. SO descobre qual página virtual é necessária.\n4. Verifica se o endereço é válido; se não, sinal ou morte do processo.\n5. Procura frame livre; se não há, roda o algoritmo de substituição. Se a vítima tem M = 1, escreve no disco (outro processo roda).\n6. Manda ler a página do disco (outro processo roda).\n7. Interrupção de disco: atualiza a tabela de páginas.\n8. PC volta para a instrução que falhou.\n9. Processo é escalonado, registradores restaurados, instrução reexecutada."},
- {id:"c4",a:"mem",q:"Tabela de páginas convencional x invertida",r:"Convencional: uma entrada por página virtual (cresce com o espaço virtual). Invertida: uma entrada por frame da memória física (cresce com a RAM); a busca é feita pelo par (processo, página), geralmente com hash."},
- {id:"c5",a:"mem",q:"Algoritmo do relógio",r:"Páginas numa lista circular com ponteiro na mais antiga. Na falta: se R = 0, a página sai, a nova entra no lugar e o ponteiro avança; se R = 1, zera R e avança. Repete até achar R = 0. Mesma decisão da segunda chance, sem mover páginas."},
- {id:"c6",a:"mem",q:"NRU: classes e escolha",r:"Classe = (R, M): 0 = (0,0), 1 = (0,1), 2 = (1,0), 3 = (1,1). Sai uma página aleatória da menor classe não vazia. A classe 1 existe porque o relógio zera R, mas não M."},
- {id:"c7",a:"mem",q:"NFU x aging",r:"NFU: a cada tique soma R ao contador; sai o menor. Defeito: nunca esquece. Aging: desloca o contador 1 bit à direita e põe R no bit mais à esquerda; uso recente pesa mais. Sai o menor contador."},
- {id:"c8",a:"mem",q:"Working set, localidade e trashing",r:"Localidade: em cada fase o processo usa poucas páginas. Working set: o conjunto de páginas que ele usa na fase atual. Trashing: quando a memória do processo é menor que o working set, ele vive em page fault e quase não executa."},
- {id:"c9",a:"mem",q:"Substituição local x global",r:"Local: só páginas do processo que causou a falta são candidatas (fração fixa de memória). Global: qualquer página da memória. Global costuma ser melhor; com local, um working set que cresce causa trashing mesmo com frames sobrando em outros processos."},
- {id:"c10",a:"mem",q:"Páginas grandes x pequenas",r:"Grandes: tabela menor, mais fragmentação interna, podem trazer área que não será usada. Pequenas: menos fragmentação, tabela maior. Livro: ótimo p = √(2·s·e)."},
- {id:"c11",a:"mem",q:"Anomalia de Belady",r:"No FIFO, aumentar o número de frames pode aumentar o número de faltas. Exemplo dos slides: 9 faltas com 3 frames e 10 com 4. Algoritmos de pilha (LRU, ótimo) não têm a anomalia."},
- {id:"c12",a:"mem",q:"Lock de páginas e compartilhamento",r:"Lock: impede que uma página (ex.: buffer de E/S em uso por DMA) seja escolhida pela substituição. Compartilhamento: processos dividem páginas, normalmente de código somente leitura."},
- {id:"c13",a:"mem",q:"Tabela de 2 níveis: como achar x e y no desenho",r:"Campos p1 | p2 | d. Página = 2^d bytes. Tabela de 1º nível: 2^p1 entradas, de 0 a 2^p1 − 1 (x). Cada tabela de 2º nível: 2^p2 entradas, de 0 a 2^p2 − 1 (y). Nº de páginas = 2^(p1+p2). Na prova escreva as duas formas."},
- {id:"c14",a:"arq",q:"Alocação contígua",r:"O arquivo ocupa blocos consecutivos; o diretório guarda bloco inicial e tamanho. Vantagem: leitura muito rápida (pouco movimento do braço). Desvantagens: precisa saber o tamanho máximo na criação; fragmentação externa."},
- {id:"c15",a:"arq",q:"Lista encadeada com tabela geral de blocos",r:"Cada entrada da tabela (uma por bloco do disco) aponta o próximo bloco do arquivo; o diretório guarda o bloco inicial. Vantagem: acesso aleatório percorrendo a tabela em memória. Desvantagem: a tabela inteira fica em memória; é grande e geralmente paginada."},
- {id:"c16",a:"arq",q:"I-nodos",r:"Cada arquivo tem um i-nodo com atributos (modo, ligações, uid/gid, tamanho, tempos) e endereços dos blocos: 10 diretos, depois indireto simples, duplo e triplo. O diretório guarda nome + nº do i-nodo. Só i-nodos de arquivos abertos ficam em memória."},
- {id:"c17",a:"arq",q:"Gerência de blocos livres: lista x mapa de bits",r:"Lista encadeada: guarda os números dos blocos livres; alocação rápida, mas gasta muito espaço e exige operações de lista. Mapa de bits: 1 bit por bloco (livre = 1, alocado = 0); pouco espaço e fixo, mas a alocação pode exigir buscas demoradas."},
- {id:"c18",a:"arq",q:"Buffer cache: leitura e escrita",r:"Área da memória com os blocos de disco mais usados. Leitura: procura na cache; se não está, lê do disco e guarda. Escrita: vai para a cache (o sucesso não garante disco). Blocos críticos vão também para o disco na hora; blocos de dados são gravados por um daemon periódico ou pelo sync. Substituição com LRU."},
- {id:"c19",a:"arq",q:"Verificação de consistência em blocos (4 casos)",r:"Dois contadores por bloco: em uso e livres. Consistente: 1 e 0. Perdido (0,0): vai para a lista de livres. Duplicado na lista de livres: retira a duplicata. Duplicado em arquivos: copia para um bloco livre e dá a cópia a um dos arquivos, avisando o erro. Usado e livre: tira da lista de livres."},
- {id:"c20",a:"arq",q:"Operações open, read, write, close",r:"open: busca o arquivo, verifica permissão, cria entrada na tabela de descritores (posição 0) e retorna fd. read(fd,buf,n): lê n bytes da posição corrente e avança. write(fd,buf,n): escreve na posição corrente e avança. close(fd): desfaz o mapeamento; o fd fica inválido."},
- {id:"c21",a:"arq",q:"rename x cp seguido de rm",r:"rename só troca o nome na entrada do diretório: mesmo i-nodo, blocos e atributos. cp + rm cria arquivo novo (i-nodo, blocos, cópia dos dados, novos atributos) e depois libera o original: lento, precisa de espaço livre."},
- {id:"c22",a:"arq",q:"Arquivos mapeados na memória",r:"MAP coloca o arquivo no espaço de endereçamento e retorna um ponteiro; leitura e escrita viram LOAD e STORE. UNMAP desfaz. Vantagem: programação simples e uniforme. Desvantagens: marcar fim de arquivo, inconsistência, arquivos maiores que o espaço de endereçamento."},
- {id:"c23",a:"es",q:"Níveis do software de E/S",r:"Do mais alto ao mais baixo: software de usuário (chamadas, formatação, ex. printf) → E/S independente de dispositivo (interface uniforme, nomes, proteção, buffer, tamanho de bloco, alocação, erros) → drivers (código dependente do hardware, comandos à controladora) → manipuladores de interrupção (acordam o processo ao fim da E/S) → hardware."},
- {id:"c24",a:"es",q:"DMA passo a passo",r:"1. SO informa endereço de memória e nº de bytes.\n2. Valores vão para os registradores de endereço e contador.\n3. Controladora lê o bloco do dispositivo para seu buffer.\n4. Copia byte a byte para a memória, incrementando o endereço e decrementando o contador.\n5. Contador = 0 → interrupção.\n6. SO continua sabendo que o bloco já está na memória."},
- {id:"c25",a:"es",q:"E/S programada x interrupção x DMA",r:"Programada: CPU faz tudo com espera ocupada (polling). Interrupção: CPU entrega um dado e roda outro processo; o dispositivo interrompe quando quer o próximo. DMA: a controladora transfere o bloco inteiro e interrompe só no fim."},
- {id:"c26",a:"es",q:"Os 4 algoritmos de braço que mais caem",r:"FCFS: ordem de chegada; justo, pode andar muito. SSTF: o mais próximo da cabeça; reduz seek, causa starvation. SCAN: vai até o fim do disco atendendo e volta. C-LOOK: atende num só sentido até o último pedido e volta ao mais baixo."},
- {id:"c27",a:"es",q:"Clock: quantum de 500 oscilações",r:"Carrega 500 no registrador. Ao colocar o processo em execução, copia o registrador para o contador. A cada oscilação o contador decrementa. Em 0, o clock interrompe a CPU: quantum acabou, o escalonador faz a preempção. O contador é recarregado com o registrador para o próximo quantum."},
- {id:"c28",a:"es",q:"Funções do driver do clock",r:"Manter o tempo real; implementar o quantum; contabilizar o uso de CPU; gerenciar a chamada alarm; fornecer watch-dogs; monitorar o sistema (profiling do PC)."},
- {id:"c29",a:"es",q:"Tempo de acesso ao disco",r:"Seek (mover o braço até o cilindro, o maior), latência rotacional (esperar o setor passar sob a cabeça) e transferência. Os algoritmos de braço reduzem o seek."},
- {id:"c30",a:"es",q:"Controladora e E/S mapeada em memória",r:"Controladora = parte eletrônica do dispositivo. O SO (o driver) escreve comandos nos registradores dela, mapeados em posições fixas de memória. Ela trabalha em paralelo com a CPU e interrompe ao terminar."},
-];
 
 /* ============================================================ geradores de exercício */
 const AREA_LABEL={mem:"Memória",arq:"Arquivos",es:"E/S"};
@@ -368,24 +276,6 @@ DRILLS.disco={name:"Braço do disco",area:"es",xp:30,desc:"FCFS, SSTF, SCAN, C-L
  }};
 
 /* ---- níveis de E/S */
-const LV=["Usuário","Independente","Driver","Interrupção"];
-const LV_FULL={"Usuário":"software de usuário","Independente":"E/S independente de dispositivo","Driver":"driver de dispositivo","Interrupção":"manipulador de interrupção"};
-const LV_TASKS=[
- ["Converter um inteiro binário para ASCII antes de imprimir (printf)","Usuário"],
- ["Fazer a chamada de sistema read ou write","Usuário"],
- ["Spooling de impressão (daemon e diretório de spool)","Usuário"],
- ["Calcular cilindro, trilha, setor e cabeça para ler um bloco","Driver"],
- ["Escrever comandos nos registradores da controladora","Driver"],
- ["Traduzir um pedido abstrato em comandos específicos do dispositivo","Driver"],
- ["Verificar se o usuário tem permissão para usar o dispositivo","Independente"],
- ["Manter uma cache dos blocos usados mais recentemente","Independente"],
- ["Mapear o nome simbólico do dispositivo para o seu driver","Independente"],
- ["Fornecer um tamanho de bloco independente do dispositivo","Independente"],
- ["Alocar e liberar um dispositivo de uso exclusivo","Independente"],
- ["Oferecer uma interface uniforme a todos os dispositivos","Independente"],
- ["Desbloquear o processo quando a controladora avisa que terminou","Interrupção"],
- ["Tratar o sinal da controladora no fim da transferência e acordar o driver","Interrupção"],
-];
 DRILLS.niveis={name:"Níveis do software de E/S",area:"es",xp:15,desc:"Classifique cada tarefa no nível certo (questão da lista).",
  gen(){ return P3.GEN.niveis(Math.random, LV_TASKS); },
  render(p,box,done){
@@ -461,162 +351,7 @@ function substLessonTable(refs,nf,alg){
   else for(let r=0;r<nf;r++) rows.push(h("tr",{},h("th",{},""),...st.map(s=>{ if(alg==="FIFO"&&!s.fault) return h("td",{},""); return h("td",{},s.mem.slice().reverse()[r]??""); })));
   return {el:h("div",{class:"tblwrap"},h("table",{class:"t"},...rows)), faults:st.filter(s=>s.fault).length};
 }
-const LESSONS={
- trad:{t:"Como a MMU traduz um endereço", body:()=>[
-   P_("O processo só enxerga <b>endereços virtuais</b>. A cada acesso, a <b>MMU</b> (hardware) troca o endereço virtual pelo <b>endereço físico</b> que vai para o barramento, usando a <b>tabela de páginas</b>. A memória virtual é dividida em <b>páginas</b> e a física em <b>frames</b> do mesmo tamanho."),
-   SUB("Passo a passo"),
-   STEPS(["<b>Página</b> = endereço ÷ tamanho da página (parte inteira).","<b>Deslocamento</b> = resto da divisão. Ele passa para o endereço físico sem mudar.","Procure a página na tabela. Se o bit presente/ausente for 0 (página não está na memória): <b>page fault</b>, o SO traz a página e a instrução é reexecutada.","Se estiver presente: <b>endereço físico = frame × tamanho da página + deslocamento</b>."]),
-   SUB("Exemplo da aula da professora"),
-   P_("Páginas de 1 KB (1024 bytes). A CPU gera o endereço <code>2253</code>."),
-   TBL(["Página","0","1","2","3"],[["Frame","2","1","0","5"]]),
-   STEPS(["2253 ÷ 1024 = <b>2</b>, resto <b>205</b>.","Página 2 está no frame <b>0</b>.","Endereço físico = 0 × 1024 + 205 = <b>205</b>."]),
-   NOTE("Atalho em binário: com páginas de 2^d bytes, os d bits de baixo do endereço são o deslocamento e o resto é o número da página."),
- ]},
- multi:{t:"Tabela de páginas de 2 níveis (o desenho que cai na prova)", body:()=>[
-   P_("Com endereços grandes, uma tabela com uma entrada por página ficaria enorme. A <b>tabela multinível</b> divide o número da página em campos: o 1º campo indexa a tabela de <b>1º nível</b>, que aponta para uma tabela de <b>2º nível</b>; o 2º campo indexa essa tabela, que dá o frame. Só as tabelas de 2º nível realmente usadas precisam existir."),
-   TBL(["p1","p2","d"],[["índice no 1º nível","índice no 2º nível","deslocamento na página"]]),
-   SUB("Receita para as 3 perguntas do desenho"),
-   STEPS(["<b>(a) Organização:</b> tabela de páginas multinível (2 níveis).","<b>(b) Campos:</b> número da página = os dois primeiros campos juntos; deslocamento = o último.","<b>(c) x</b> = último índice do 1º nível = 2^p1 − 1. <b>y</b> = último índice de cada tabela de 2º nível = 2^p2 − 1.","Extras que costumam pedir: tamanho da página = 2^d; número de páginas = 2^(p1+p2)."]),
-   SUB("Exemplo resolvido: 32 bits divididos em 09 | 13 | 10"),
-   TBL(["Pergunta","Conta","Resposta"],[["x","2^9 − 1","<b>511</b> (512 entradas)"],["y","2^13 − 1","<b>8191</b> (8192 entradas)"],["Página","2^10","<b>1 KB</b>"],["Nº de páginas","2^(9+13)","<b>2^22</b>"]]),
-   NOTE("Na prova escreva as duas formas: \"a tabela de 1º nível tem 2^9 = 512 entradas, de 0 a 511, então x = 511\". No livro (Figura 3.13) as tabelas são numeradas de 0 a 1023, o que favorece o último índice."),
- ]},
- subst:{t:"FIFO, LRU e Ótimo: como montar a tabela", body:()=>{
-   const refs=[1,2,3,4,2,1,6,1,2,3];
-   const f=substLessonTable(refs,4,"FIFO"), l=substLessonTable(refs,4,"LRU"), o=substLessonTable(refs,4,"Ótimo");
-   return [
-   P_("Quando a página referenciada não está na memória há <b>page fault</b>. Se ainda há frame livre, a página só entra. Se a memória está cheia, o algoritmo de substituição escolhe quem <b>sai</b>."),
-   TBL(["Algoritmo","Quem sai","O acerto muda algo?"],[["<b>FIFO</b>","a que <b>entrou</b> há mais tempo","não"],["<b>LRU</b>","a que foi <b>usada</b> há mais tempo","sim: a página vai para o topo"],["<b>Ótimo</b>","a que vai demorar <b>mais</b> para ser usada de novo (ou nunca mais)","não"]]),
-   SUB("Passo a passo, no jeito da professora"),
-   STEPS(["Escreva a string de referência numa linha.","Embaixo, uma linha de faltas: <b>P</b> para page fault, <b>—</b> para acerto. As primeiras referências a páginas diferentes são sempre P (memória começa vazia).","<b>FIFO:</b> desenhe a coluna da memória <b>só nas faltas</b>, página mais nova em cima.","<b>LRU:</b> desenhe a coluna <b>em toda referência</b> (o acerto muda a ordem), usada mais recentemente em cima. Quem sai é a de baixo.","<b>Ótimo:</b> escreva só o conjunto entre parênteses nas faltas. Para decidir quem sai, olhe <b>para a frente</b> na string.","Conte os P."]),
-   SUB("Exemplo resolvido: 1, 2, 3, 4, 2, 1, 6, 1, 2, 3 com 4 frames"),
-   h("p",{class:"eyebrow",style:"margin:0"},`FIFO · ${f.faults} faltas`), f.el,
-   P_("Na referência ao 6 sai o <b>1</b> (o mais antigo), mesmo tendo acabado de ser usado. Por isso 1, 2 e 3 viram falta em seguida."),
-   h("p",{class:"eyebrow",style:"margin:0"},`LRU · ${l.faults} faltas`), l.el,
-   P_("Na referência ao 6 sai o <b>3</b>, usado há mais tempo (fica embaixo na coluna)."),
-   h("p",{class:"eyebrow",style:"margin:0"},`Ótimo · ${o.faults} faltas`), o.el,
-   P_("Na referência ao 6, olhando para a frente: 1, 2 e 3 ainda vão ser usados; o <b>4</b> nunca mais. Sai o 4."),
-   NOTE("Anomalia de Belady: só o FIFO pode ter mais faltas com mais frames (slide: 9 faltas com 3 frames, 10 com 4)."),
- ];}},
- vitima:{t:"Bits R e M e quem sai em cada algoritmo", body:()=>[
-   P_("Cada entrada da tabela tem o bit <b>R</b> (referenciada: o hardware liga a cada acesso; o relógio zera periodicamente) e o bit <b>M</b> (modificada: se 1, a página precisa ser escrita no disco antes de sair)."),
-   TBL(["Algoritmo","Regra"],[["<b>NRU</b>","classe = 2·R + M (0 a 3). Sai uma página <b>aleatória</b> da menor classe não vazia."],["<b>FIFO</b>","sai a carregada há mais tempo; ignora R e M."],["<b>Segunda chance</b>","olha a mais antiga: se R = 1, zera R e manda para o fim da fila; repete até achar R = 0. Se todas têm R = 1, vira FIFO."],["<b>Relógio</b>","mesma decisão, com lista circular: o ponteiro anda zerando R = 1 até achar R = 0; a nova entra no lugar e o ponteiro avança."],["<b>NFU</b>","sai a de <b>menor contador</b> (soma de R a cada tique). Defeito: nunca esquece."],["<b>Aging</b>","contador desloca 1 bit à direita e R entra pela esquerda; sai o menor. Uso recente pesa mais."]]),
-   SUB("Exemplo da aula: a página 6 vai entrar"),
-   TBL(["Frame","Página","R","M","Ordem de carga"],[["0","18","1","1","4º"],["1","3","1","0","3º"],["2","5","0","0","6º"],["3","0","0","1","2º"],["4","17","0","1","5º"],["5","2","1","0","1º (mais antiga)"]]),
-   STEPS(["<b>NRU:</b> classe 0 = {5}; sai o 5. (Na aula, com outros bits, a classe 0 tinha 5 e 2: qualquer um dos dois.)","<b>FIFO:</b> sai o <b>2</b>, o mais antigo.","<b>Segunda chance:</b> o 2 tem R = 1 → zera e vai para o fim. O próximo, 0, tem R = 0 → sai o <b>0</b>.","<b>Relógio</b> (ponteiro no 2): mesma coisa; a página 6 entra no frame 3, no lugar do 0."]),
-   NOTE("Classe 1 do NRU (R = 0, M = 1) existe porque o relógio zera R mas nunca zera M."),
- ]},
- disco:{t:"Escalonamento do braço e o gráfico da prova", body:()=>{
-   const q=[98,183,37,122,14,124,65,67];
-   const charts=["FCFS","SSTF","SCAN","LOOK","C-SCAN","C-LOOK"].map(a=>{ const s=P3.diskOrder(a,53,"sobe",q,199); return h("div",{class:"stack",style:"gap:4px"},h("p",{class:"eyebrow",style:"margin:0"},`${a} · ${s.dist} cilindros`+(a.startsWith("C-")?" (sem a volta)":"")),h("p",{class:"mono",style:"margin:0;font-size:.85rem"},s.path.map(x=>x==="|"?"(volta)":x).join(" → ")),diskChart(s.path,199,q,null)); });
-   return [
-   P_("O tempo de acesso ao disco = <b>seek</b> (mover o braço até o cilindro) + <b>latência</b> (esperar o setor girar até a cabeça) + <b>transferência</b>. O seek domina, então o SO escolhe a <b>ordem</b> de atendimento dos pedidos para andar menos."),
-   TBL(["Algoritmo","Regra","Observação"],[["<b>FCFS</b>","ordem de chegada","justo, pode andar muito"],["<b>SSTF</b>","sempre o pedido mais <b>próximo</b> da cabeça, ignorando o sentido","pode causar <b>starvation</b> nos extremos"],["<b>SCAN</b>","atende no sentido dado até o <b>fim do disco</b>, depois inverte","sem starvation"],["<b>LOOK</b>","igual ao SCAN, mas inverte no <b>último pedido</b>","o \"elevador\" do livro"],["<b>C-SCAN</b>","atende num sentido até o fim, volta à outra ponta sem atender e continua no mesmo sentido","tempo de resposta mais uniforme"],["<b>C-LOOK</b>","atende num sentido até o último pedido, salta para o pedido da outra ponta e continua","idem, sem ir às bordas"]]),
-   SUB("Como desenhar o gráfico na prova"),
-   STEPS(["Eixo horizontal no topo: 0, o máximo do disco, a posição inicial e cada pedido.","O tempo desce: cada atendimento é um ponto uma linha abaixo, na coluna do cilindro.","Ligue os pontos. Linha cheia = o braço anda atendendo. Linha tracejada = a <b>volta sem atender</b>, que só existe no <b>C-SCAN</b> e no <b>C-LOOK</b> (veja a tabela abaixo). Escreva \"volta\" ao lado do tracejado.","Escreva a ordem embaixo. Se pedirem tempo: some as distâncias × tempo por cilindro (+ retração, se o enunciado der)."]),
-   SUB("Quando vai à borda e quando a volta é tracejada"),
-   TBL(["Algoritmo","Vai até a borda (0 ou máx.)?","Inverte o sentido?","Volta tracejada (sem atender)?"],[["FCFS","não","pode ir e voltar várias vezes, na ordem de chegada","não"],["SSTF","não","sim, sempre que o mais próximo estiver do outro lado","não"],["<b>SCAN</b>","<b>sim</b>, mesmo sem pedido lá","sim, e <b>atende na volta</b>","<b>não</b>: a volta é linha cheia"],["LOOK","não, para no último pedido","sim, e atende na volta","não"],["<b>C-SCAN</b>","<b>sim</b>, as duas bordas","não: continua no mesmo sentido","<b>sim</b>: de uma borda à outra"],["<b>C-LOOK</b>","não","não: continua no mesmo sentido","<b>sim</b>: do último pedido ao pedido da outra ponta"]]),
-   NOTE("Regra rápida: a letra <b>C</b> (circular) é que tem volta tracejada, porque o braço volta sem atender para recomeçar no mesmo sentido. O <b>S</b> de SCAN é que vai à borda. SCAN vai à borda e inverte atendendo; C-SCAN vai à borda e volta sem atender. O tracejado é uma convenção para mostrar \"sem atender\": se a professora desenhar a volta de outro jeito, use o desenho dela."),
-   SUB("Exemplo dos slides: cabeça em 53, subindo, disco 0 a 199"),
-   ...charts,
- ];}},
- niveis:{t:"Os 4 níveis do software de E/S", body:()=>[
-   P_("O software de E/S é organizado em camadas. Do mais alto (perto do programa) ao mais baixo (perto do hardware):"),
-   TBL(["Nível","O que faz","Pergunta-chave"],[["<b>Software de usuário</b>","faz a chamada (read, write), <b>formata</b> a E/S (printf converte para ASCII), spooling","é algo que a biblioteca do programa faz antes de chamar o SO?"],["<b>E/S independente de dispositivo</b>","interface uniforme, nomes → driver, <b>proteção</b>, <b>buffer/cache</b>, tamanho de bloco único, alocação de dispositivos, erros","vale igual para qualquer dispositivo?"],["<b>Driver</b>","código que <b>depende do hardware</b>: traduz o pedido em comandos e escreve nos registradores da controladora; calcula cilindro/trilha/setor","precisa conhecer o dispositivo específico?"],["<b>Manipulador de interrupção</b>","trata a interrupção do fim da operação e <b>desbloqueia</b> o processo","acontece quando o dispositivo avisa que terminou?"]]),
-   SUB("Exemplo: a questão 1 da lista"),
-   TBL(["Tarefa","Nível"],[["calcular cilindro, trilha, setor e cabeça","driver"],["cache dos blocos mais usados","independente"],["escrever comandos nos registradores","driver"],["verificar permissão do usuário","independente"],["converter inteiro para ASCII para imprimir","usuário"]]),
-   NOTE("O item do ASCII é o que mais engana: é software de usuário (Tanenbaum, Figura 5.17), não E/S independente."),
- ]},
- pos:{t:"Operações sobre arquivos e posição corrente", body:()=>[
-   P_("Ao fazer <code>open</code>, o SO cria uma entrada na <b>tabela de descritores</b> do processo e retorna o <b>descritor</b> (fd). Cada descritor tem uma <b>posição corrente</b>: o ponto onde a próxima leitura ou escrita acontece."),
-   TBL(["Operação","Efeito na posição"],[["<code>open</code>","começa em 0"],["<code>read(fd, buf, n)</code>","lê a partir da posição e avança o nº de bytes lidos (menos, se chegar ao fim)"],["<code>write(fd, buf, n)</code>","escreve a partir da posição (sobrescreve) e avança n"],["<code>seek(fd, p)</code>","a posição passa a ser p"],["<code>append</code>","escreve a partir do fim do arquivo"],["<code>close(fd)</code>","desfaz o mapeamento; o fd fica inválido"]]),
-   SUB("Exemplo dos slides: arq1 = \"Abcdefg…\""),
-   STEPS(["<code>fd = open(\"/aluno1/arq1\", …)</code> → fd = 3 (primeira entrada livre), posição 0.","<code>read(3, &buff, 4)</code> → buff = \"Abcd\", posição <b>4</b>.","<code>write(3, &buff, 1)</code> com buff = \"9\" → escreve na posição 4: \"Abcd<b>9</b>fg…\", posição <b>5</b>."]),
- ]},
- fat:{t:"Lista encadeada com tabela geral de blocos", body:()=>[
-   P_("Cada arquivo é uma cadeia de blocos. O ponteiro para o próximo bloco não fica no bloco: fica numa <b>tabela geral de blocos</b>, com uma entrada por bloco do disco. O diretório guarda só o <b>bloco inicial</b>. (O livro chama isso de FAT.)"),
-   SUB("Como seguir a cadeia"),
-   STEPS(["Pegue o bloco inicial no diretório.","Olhe a entrada desse bloco na tabela: ela diz o próximo.","Repita até achar o marcador de fim (−1 ou --)."]),
-   SUB("Exemplo dos slides"),
-   TBL(["Bloco","2","3","5","9","10"],[["Próximo","5","fim","9","fim","3"]]),
-   P_("arq1 começa no 10: <b>10 → 3</b>. arq2 começa no 2: <b>2 → 5 → 9</b>."),
-   TBL(["","Vantagem","Desvantagem"],[["Tabela geral","acesso aleatório percorrendo a tabela em memória, sem ler os blocos anteriores","a tabela inteira fica em memória o tempo todo; é grande e costuma ser paginada"]]),
- ]},
- inode:{t:"I-nodos e blocos indiretos", body:()=>[
-   P_("Cada arquivo tem um <b>i-nodo</b> com os atributos (modo, nº de ligações, uid/gid, tamanho, tempos) e os endereços dos blocos: <b>10 diretos</b>, depois um <b>indireto simples</b> (um bloco cheio de endereços), um <b>duplo</b> e um <b>triplo</b>. O diretório guarda só nome + nº do i-nodo."),
-   SUB("Como achar o bloco de um byte"),
-   STEPS(["<b>Bloco lógico</b> L = byte ÷ tamanho do bloco (parte inteira).","Se L &lt; 10: é o endereço direto número L do i-nodo.","Se L ≥ 10: leia o bloco indireto simples e pegue a entrada L − 10."]),
-   SUB("Exemplo (blocos de 1 KB)"),
-   TBL(["d0","d1","d2","…","d9","ind."],[["2","5","9","…","8","3"]]),
-   STEPS(["Byte 2100 → L = 2100 ÷ 1024 = 2 → d2 = bloco <b>9</b>.","Byte 10300 → L = 10 → passou dos diretos → 1ª entrada do bloco 3 (que contém 12, 4, …) = bloco <b>12</b>."]),
-   NOTE("Tamanho máximo com 10 diretos + indireto simples de 256 endereços e blocos de 1 KB: (10 + 256) × 1 KB = 266 KB."),
- ]},
- "area-mem":{t:"Teoria de memória virtual", body:()=>[
-   P_("Esta aula cobre o que as perguntas e as cartas de memória cobram. Os cálculos (tradução, tabela de 2 níveis, FIFO/LRU, quem sai) têm aula própria em cada treino."),
-   SUB("Compactação, overlay e memória virtual"),
-   TBL(["Conceito","O que é"],[["<b>Compactação</b>","mover os processos na memória para juntar os buracos livres num só. Resolve a fragmentação externa, mas é cara: durante a movimentação nenhum processo executa."],["<b>Overlay</b>","o <b>programador</b> divide o programa em módulos; o SO só carrega e libera os módulos."],["<b>Memória virtual</b>","o <b>SO</b> divide o processo em unidades menores (páginas ou segmentos) e carrega só o que é necessário. O processo usa endereços virtuais."]]),
-   SUB("Paginação, MMU e tabelas"),
-   P_("A memória virtual é dividida em <b>páginas</b> e a física em <b>frames</b> do mesmo tamanho. A <b>MMU</b> (hardware) traduz cada endereço virtual em físico usando a <b>tabela de páginas</b>. Na paginação pura só existe <b>fragmentação interna</b> (sobra média de meia página na última página); não há externa, porque qualquer frame livre serve."),
-   TBL(["Tabela","Uma entrada por…","Exemplo: 48 bits virtuais, 32 reais, páginas de 8K"],[["Convencional","página virtual","2^48 / 2^13 = <b>2^35</b> entradas"],["Invertida","frame da memória física","2^32 / 2^13 = <b>2^19</b> entradas"],["Multinível","página, mas dividida em níveis; só as tabelas usadas existem","ver aula da tabela de 2 níveis"]]),
-   P_("O <b>TLB</b> é uma memória associativa dentro da MMU com as entradas da tabela usadas recentemente. Sem ele, cada acesso à memória custaria dois (um à tabela, outro ao dado)."),
-   SUB("Tratamento de page fault"),
-   STEPS(["A MMU vê o bit presente/ausente = 0 e gera um <b>trap</b>; o hardware salva o PC.","Rotina em assembly salva os registradores e chama o SO.","O SO descobre qual página virtual é necessária.","Verifica se o endereço é válido; se não, envia sinal ao processo ou o mata.","Procura frame livre; se não há, roda o algoritmo de substituição. Se a vítima tem <b>M = 1</b>, ela é escrita no disco antes (outro processo roda).","Manda ler a página do disco (outro processo roda).","Interrupção de disco: atualiza a tabela de páginas.","O PC volta para a instrução que falhou.","O processo é escalonado de novo e <b>reexecuta</b> a instrução."]),
-   SUB("Algoritmos de substituição em uma linha"),
-   TBL(["Algoritmo","Ideia","Ponto que cai"],[["Ótimo","sai a que vai demorar mais a ser usada","impossível de implementar; serve de referência"],["FIFO","sai a mais antiga na memória","sofre a <b>anomalia de Belady</b>: mais frames podem dar mais faltas"],["LRU","sai a usada há mais tempo","ótimo na prática, mas precisa de hardware"],["NRU","classes por (R, M); sai uma aleatória da menor classe","a classe 1 (R=0, M=1) existe porque o relógio zera R e não M"],["Segunda chance","FIFO que poupa quem tem R = 1","com todas R = 1 vira FIFO"],["Relógio","segunda chance com lista circular e ponteiro","mesma decisão, sem mover páginas"],["NFU","sai o menor contador de referências","nunca esquece o uso antigo"],["Aging","contador desloca à direita, R entra à esquerda","dá peso ao uso recente"]]),
-   SUB("Localidade, working set e trashing"),
-   P_("<b>Localidade de referência:</b> em cada fase o processo usa poucas páginas. <b>Working set:</b> esse conjunto de páginas da fase atual. <b>Trashing</b> (ultrapaginação): a memória do processo é menor que o working set, então ele vive em page fault e quase não executa."),
-   TBL(["Substituição","Candidatas","Consequência"],[["<b>Local</b>","só as páginas do processo que causou a falta","fração fixa por processo: se o working set cresce, há trashing mesmo com frames sobrando em outros"],["<b>Global</b>","qualquer página da memória","costuma funcionar melhor"]]),
-   SUB("Tamanho de página e outros conceitos"),
-   TBL(["","Páginas grandes","Páginas pequenas"],[["Tabela de páginas","menor","maior"],["Fragmentação interna","maior","menor"],["Área inútil carregada","mais","menos"]]),
-   P_("Livro: custo ≈ s·e/p + p/2, com ótimo em p = √(2·s·e). <b>Lock</b> de página: impede que ela seja escolhida pela substituição (ex.: buffer de E/S em uso). <b>Compartilhamento:</b> processos dividem páginas, normalmente de código somente leitura. <b>Paging daemon:</b> processo de fundo que libera frames quando a memória livre fica baixa. <b>Swap:</b> área do disco que recebe as páginas que saem. <b>Prefetching:</b> trazer páginas antes de serem pedidas."),
-   SUB("Segmentação"),
-   P_("Segmentos são unidades <b>lógicas</b> de tamanho <b>variável</b> (código, pilha, dados). Com entradas e saídas sobram lacunas entre eles: <b>fragmentação externa</b>, resolvida com compactação. Na <b>segmentação paginada</b>, cada segmento é dividido em páginas: a tabela de segmentos aponta para uma tabela de páginas por segmento."),
-   NOTE("Para lembrar: paginação → fragmentação interna; segmentação pura → fragmentação externa."),
- ]},
- "area-arq":{t:"Teoria de gerência de arquivos", body:()=>[
-   P_("Um <b>arquivo</b> é uma coleção de dados relacionados, com nome, guardada de forma <b>persistente</b>. O <b>sistema de arquivos</b> é o módulo do SO que cria essa abstração e a gerencia."),
-   SUB("Estrutura, tipos, acesso e atributos"),
-   TBL(["Estrutura","Como é","Exemplo"],[["Sequência de bytes","o SO não conhece estrutura nenhuma; máxima flexibilidade","Unix, MS-DOS"],["Sequência de registros","registros de tamanho fixo; read e write devolvem um registro","CP/M, era dos cartões"],["Árvore de registros","registros de tamanho variável ordenados por chave; acesso aleatório otimizado","grande porte"]]),
-   P_("Tipos no Unix: <b>regulares</b> (dados do usuário), <b>diretórios</b> e <b>especiais</b> (ligados a dispositivos de E/S). Acesso <b>sequencial</b> (read next, como na fita) e <b>direto</b> (read n, como no disco); os SOs modernos oferecem o direto. <b>Atributos</b> ficam na tabela de arquivos: proteção, password, criador, owner, flag de oculto, flag de temporário, tamanho, tamanho máximo e instantes."),
-   SUB("Operações"),
-   TBL(["Operação","O que faz"],[["CREATE","cria a entrada no diretório e na tabela de arquivos, sem dados"],["DELETE","libera o espaço e apaga as duas entradas"],["OPEN","mapeia o arquivo na tabela de descritores do processo e retorna o <b>descritor</b>"],["CLOSE","desfaz o mapeamento; o descritor fica inválido"],["READ / WRITE","a partir da posição corrente, que avança"],["APPEND","escreve no fim"],["SEEK","muda a posição corrente"],["RENAME","só troca o nome na tabela"]]),
-   P_("<b>rename x cp + rm:</b> o rename mantém i-nodo, blocos e atributos; cp + rm cria outro arquivo, copia todos os dados e depois libera o original."),
-   SUB("Diretórios e arquivos mapeados"),
-   P_("Organizações: diretório único, um por usuário, árvore arbitrária. Nome <b>absoluto</b> parte da raiz (/usu1/b/d); <b>relativo</b> parte do diretório corrente (b/d, ../usu3/c). Operações: CREATEDIR, REMOVEDIR (só vazio), RENAMEDIR, LINK (novo caminho para o mesmo arquivo), UNLINK."),
-   P_("<b>MAP</b> põe o arquivo no espaço de endereçamento e devolve um ponteiro; ler e escrever viram LOAD e STORE; <b>UNMAP</b> desfaz. Vantagem: programação uniforme. Desvantagens: marcar o fim do arquivo, inconsistência, arquivos maiores que o espaço de endereçamento."),
-   SUB("Alocação de blocos"),
-   TBL(["Método","Guarda","Vantagem","Desvantagem"],[["Contígua","bloco inicial + tamanho","leitura muito rápida","precisa do tamanho máximo; fragmentação <b>externa</b>"],["Lista encadeada com tabela","bloco inicial; a tabela (uma entrada por bloco) diz o próximo","acesso aleatório pela tabela em memória","tabela enorme, sempre em memória"],["I-nodos","nº do i-nodo; ele tem atributos + 10 diretos + indireto simples, duplo e triplo","só i-nodos de arquivos abertos ficam em memória","arquivos grandes exigem leituras de blocos indiretos"]]),
-   P_("Entrada de diretório no Unix: 2 bytes de nº do i-nodo + 14 bytes de nome. Para achar /usr/aluno: raiz → usr é o i-nodo 6 → o i-nodo 6 diz que o diretório está no bloco 132 → ali, aluno é o i-nodo 27."),
-   SUB("Tamanho do bloco e blocos livres"),
-   P_("Bloco grande: tabela menor, mais fragmentação interna no último bloco. Bloco pequeno: o inverso. O usual é 512 bytes a 2K."),
-   TBL(["","Lista encadeada","Mapa de bits"],[["Como é","lista com os números dos blocos livres, guardada em blocos","1 bit por bloco: <b>livre = 1</b>, alocado = 0 (convenção dos slides)"],["Vantagem","alocação rápida","pouco espaço, e fixo"],["Desvantagem","gasta muito espaço; operações de lista","busca de livres pode demorar"]]),
-   SUB("Confiabilidade"),
-   P_("<b>Blocos ruins:</b> por hardware, a controladora troca blocos ruins por reservas; por software, um arquivo contém todos os blocos ruins para que nunca sejam usados. <b>Backup total</b> copia tudo; <b>incremental</b> copia só o que mudou desde o último backup. Para restaurar: total + cada incremental em ordem."),
-   TBL(["Consistência (contador em uso / livre)","Correção"],[["1 / 0 ou 0 / 1","consistente"],["0 / 0: bloco perdido","vai para a lista de livres"],["duplicado na lista de livres","retira a duplicata"],["em uso em dois arquivos","copia para um bloco livre e dá a cópia a um deles; avisa o erro"],["em uso e livre","tira da lista de livres"]]),
-   SUB("Buffer cache"),
-   P_("Área da memória principal com os blocos de disco mais usados. <b>Leitura:</b> procura na cache; se não está, lê do disco e guarda (substituição por LRU). <b>Escrita:</b> vai para a cache, então o sucesso do write não garante que está no disco. <b>Blocos críticos</b> (i-nodos, diretórios) vão também para o disco na hora; <b>blocos de dados</b> são gravados por um daemon periódico ou pelo <code>sync</code>. Escrever tudo direto no disco é o <b>write-through</b>."),
- ]},
- "area-es":{t:"Teoria de gerência de E/S", body:()=>[
-   SUB("Dispositivos e controladoras"),
-   TBL(["Dispositivo","Como trabalha","Exemplos"],[["De bloco","blocos de tamanho fixo, acesso direto","disco"],["De caractere","unidades de tamanho variável, sem acesso direto","terminal, impressora, mouse"],["Nenhum dos dois","só gera interrupções","clock"]]),
-   P_("Uma unidade de E/S tem a parte mecânica (o dispositivo) e a parte eletrônica (a <b>controladora</b>). <b>O SO programa a controladora, não o dispositivo.</b> A comunicação é por <b>registradores</b> mapeados em posições fixas de memória (E/S mapeada em memória). A controladora trabalha em paralelo com a CPU e interrompe ao terminar."),
-   SUB("Três formas de fazer E/S"),
-   TBL(["Forma","Quem trabalha","Como a CPU espera"],[["Programada","a CPU, byte a byte","espera ocupada (polling)"],["Por interrupção","a CPU entrega um dado e roda outro processo","o dispositivo interrompe a cada dado"],["DMA","a controladora transfere o bloco todo para a memória","uma interrupção só, no fim"]]),
-   STEPS(["DMA: o SO informa o endereço de memória e o nº de bytes.","Os valores vão para os registradores de <b>endereço</b> e <b>contador</b>.","A controladora lê o bloco do dispositivo para o seu buffer.","Copia para a memória, incrementando o endereço e decrementando o contador.","Contador = 0 → <b>interrupção</b>; o SO segue sabendo que o bloco já está na memória."]),
-   SUB("Software de E/S"),
-   P_("<b>Independência de dispositivo:</b> o mesmo programa funciona com dispositivos físicos diferentes, e o nome do dispositivo lógico não depende do físico. A E/S tradicional é <b>síncrona</b>: o processo fica bloqueado até a operação terminar; a interrupção do fim coloca o processo de volta na fila ready."),
-   TBL(["Nível (do alto para o baixo)","Faz"],[["Software de usuário","chamadas read/write, formatação (printf), spooling"],["E/S independente de dispositivo","interface uniforme, nome → driver, proteção, buffer/cache, tamanho de bloco único, alocação de dispositivos, erros"],["Driver","código dependente do hardware: traduz o pedido em comandos e escreve nos registradores; calcula cilindro, trilha e setor"],["Manipulador de interrupção","trata o fim da operação e desbloqueia o processo"]]),
-   SUB("Disco"),
-   P_("Superfície em <b>trilhas</b>, trilhas em <b>setores</b>; o conjunto de trilhas na mesma posição em todas as superfícies é o <b>cilindro</b>. Tempo de acesso = <b>seek</b> (mover o braço, o maior) + <b>latência</b> (o setor girar até a cabeça) + <b>transferência</b>."),
-   TBL(["Algoritmo","Regra","Starvation?"],[["FCFS","ordem de chegada","não"],["SSTF","o pedido mais próximo","<b>sim</b>: extremos podem esperar para sempre"],["SCAN / LOOK","varre num sentido e volta (SCAN vai à borda; LOOK inverte no último pedido)","não"],["C-SCAN / C-LOOK","atende sempre no mesmo sentido; volta sem atender","não, e com tempo de resposta mais uniforme"]]),
-   SUB("Clock"),
-   P_("Clock programável = <b>oscilador</b> de cristal + <b>contador</b> + <b>registrador</b>. A cada oscilação o contador decrementa; em 0, interrompe a CPU. No modo <b>disparo único</b> o software recarrega o contador; no modo <b>onda quadrada</b> o registrador é copiado para o contador automaticamente, gerando tiques periódicos."),
-   STEPS(["Quantum de 500 oscilações: carregue 500 no registrador.","Ao colocar o processo para rodar, copie o registrador para o contador.","A cada oscilação o contador decrementa.","Em 0: interrupção, o escalonador faz a preempção; o contador é recarregado para o próximo quantum."]),
-   P_("Funções do <b>driver do clock</b>: manter o tempo real, implementar o quantum, contabilizar o uso de CPU, gerenciar a chamada alarm, fornecer watch-dogs e monitorar o sistema (profiling). Exemplo de conta: 500 MHz → 2 ns por oscilação; 500 oscilações = 1 µs."),
-   SUB("Terminais"),
-   P_("Tipos RS232: hardcopy, TTY de vidro, terminal inteligente (entende sequências de escape), Blit. Mapeado em memória: a tela vem da <b>RAM de vídeo</b>, controlada pelo controlador de vídeo. O driver de teclado coleta o que é digitado em modo <b>raw</b> (repassa como chega) ou <b>cooked</b> (trata a edição da linha antes), e faz ou não o <b>eco</b> na tela."),
- ]},
-};
+const LESSONS=P3.buildLessons({h,P_,STEPS,TBL,SUB,NOTE,diskChart,substLessonTable,diskOrder:P3.diskOrder});
 let forceLesson=null;
 function mountLesson(lid,target,force){
   const seen=!!(S.lessons&&S.lessons[lid]);

@@ -248,7 +248,7 @@ ol.steps code,.lesson td code{font-family:var(--f-mono);background:var(--sunken)
   <main id="view"></main>
   <footer class="credits">
     <p>Feito por <a href="https://github.com/guilhermerm99">Guilherme Ribeiro de Macedo</a> para a disciplina Sistemas Operacionais (CIC0108) da UnB, a partir dos slides e listas da disciplina e de Tanenbaum, <i>Sistemas Operacionais Modernos</i>, 4ª ed.</p>
-    <p>As resoluções não são gabaritos oficiais: confira sempre com o material da disciplina. O progresso fica salvo só neste navegador.</p>
+    <p>As resoluções não são gabarito oficial, então confira com o material da disciplina quando tiver dúvida. O progresso fica salvo só neste navegador.</p>
   </footer>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -486,7 +486,7 @@ DRILLS.trad={name:"Tradução de endereço",area:"mem",xp:20,desc:"Endereço vir
 DRILLS.multi={name:"Tabela de 2 níveis",area:"mem",xp:20,desc:"Desenho da prova: campos p1 | p2 | d, achar x, y e o tamanho da página.",
  gen(){ const d=pick([10,11,12,13]); const a=rnd(6,10); const b=32-a-d; return {a,b,d}; },
  render(p,box,done){
-   box.append(h("p",{class:"prompt"},"Endereço virtual de 32 bits dividido como no desenho das provas. A tabela de 1º nível vai de 0 a ",h("b",{},"x"),"; cada tabela de 2º nível vai de 0 a ",h("b",{},"y"),"."));
+   box.append(h("p",{class:"prompt"},"Endereço virtual de 32 bits dividido como no desenho usado em sala. A tabela de 1º nível vai de 0 a ",h("b",{},"x"),"; cada tabela de 2º nível vai de 0 a ",h("b",{},"y"),"."));
    box.append(h("div",{class:"tblwrap"},h("table",{class:"t"},h("tr",{},h("th",{},"p1"),h("th",{},"p2"),h("th",{},"d")),h("tr",{},h("td",{},p.a+" bits"),h("td",{},p.b+" bits"),h("td",{},p.d+" bits")))));
    const fx=field("x (último índice do 1º nível)","m-x"), fy=field("y (último índice do 2º nível)","m-y"), fs=field("Tamanho da página (bytes)","m-s"), fn=field("Nº de páginas = 2^…","m-n");
    box.append(h("div",{class:"fields"},fx.el,fy.el,fs.el,fn.el));
@@ -642,7 +642,7 @@ function diskChart(path,max,reqs,user,Wpx){
   for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i]; svg+=`<line x1="${X(a.v)}" y1="${top+(i-1)*RH}" x2="${X(b.v)}" y2="${top+i*RH}" style="stroke:var(--accent);stroke-width:2.2;${b.jump?"stroke-dasharray:6 5;opacity:.6":""}"/>`; }
   pts.forEach((p,i)=>{ const isReq=reqs.includes(p.v)&&i>0; svg+=`<circle cx="${X(p.v)}" cy="${top+i*RH}" r="${isReq?4.5:3}" style="fill:${i===0?"var(--fault)":isReq?"var(--accent)":"var(--surface)"};stroke:var(--accent);stroke-width:1.5"/>`; });
   svg+=`</svg>`;
-  const legend = h("p",{class:"muted",style:"margin:0;font-size:.82rem"},"Eixo horizontal: cilindros. Tempo descendo. Ponto laranja: posição inicial. Tracejado azul: volta sem atender."+(user&&user.length?" Tracejado vermelho: a sua ordem.":""));
+  const legend = h("p",{class:"muted",style:"margin:0;font-size:.82rem"},"Eixo horizontal: cilindros. Tempo descendo. Ponto vermelho: posição inicial. Tracejado azul: volta sem atender."+(user&&user.length?" Tracejado vermelho: a sua ordem.":""));
   return h("div",{class:"stack",style:"gap:6px"},h("div",{class:"tblwrap",html:svg}),legend);
 }
 const DISK_ALGS=["FCFS","SSTF","SCAN","LOOK","C-SCAN","C-LOOK"];
@@ -1049,7 +1049,7 @@ function viewHoje(){
   const tm=todayMission(); const m=MISSIONS.find(x=>x.id===selDay)||tm;
   const dl=daysLeft();
   const head=h("section",{class:"panel"},h("div",{class:"hero-line"},
-    h("div",{class:"stack",style:"gap:6px"},h("span",{class:"eyebrow"},examDate()?"P3 · "+fmtDay(examDate()):"P3 · defina a data da prova"),h("h2",{},dl==null?"Plano de 5 dias até a prova":dl>0?"Plano até a prova":dl===0?"É hoje. Aquecimento e revisão.":"Prova feita"),dateField(),h("p",{class:"muted",style:"margin:0;max-width:60ch"},"Uma missão por dia. Cada tarefa conta quando você acerta ou revisa; termine a missão para ganhar 100 XP. Dá para adiantar ou recuperar dias.")),
+    h("div",{class:"stack",style:"gap:6px"},h("span",{class:"eyebrow"},examDate()?"P3 · "+fmtDay(examDate()):"P3 · defina a data da prova"),h("h2",{},dl==null?"Plano de 5 dias até a prova":dl>0?"Plano até a prova":dl===0?"É hoje. Aquecimento e revisão.":"Prova feita"),dateField(),h("p",{class:"muted",style:"margin:0;max-width:60ch"},"Uma missão por dia. Cada tarefa conta quando você acerta ou revisa, e a missão completa vale 100 XP. Dá para adiantar ou recuperar dias.")),
     dl==null?null:h("div",{class:"count"},dl>0?String(dl):"0",h("small",{},dl===1?"dia para a prova":"dias para a prova"))));
   const days=h("div",{class:"days",role:"group","aria-label":"Dias"});
   MISSIONS.forEach(x=>{ const b=h("button",{class:"day"+(S.mdone[x.id]?" done":""),"aria-pressed":x===m?"true":"false"},h("small",{},x.label+(missionDate(x)?" · "+fmtDay(missionDate(x)).slice(4):"")+(missionDate(x)===todayISO()?" · hoje":"")),h("b",{},x.title)); b.addEventListener("click",()=>{selDay=x.id; render();}); days.append(b); });
@@ -1083,7 +1083,7 @@ let quizArea="all";
 function viewTreinos(){
   const groups={mem:[],arq:[],es:[],all:[]};
   Object.entries(DRILLS).forEach(([id,d])=>groups[d.area].push([id,d]));
-  view.append(h("section",{class:"stack"},h("h2",{},"Treinos"),h("p",{class:"muted",style:"margin:0;max-width:62ch"},"Cada treino gera um exercício novo a cada rodada, no formato das listas de exercícios. Acerto total vale o XP inteiro; parcial vale proporcional.")));
+  view.append(h("section",{class:"stack"},h("h2",{},"Treinos"),h("p",{class:"muted",style:"margin:0;max-width:62ch"},"Cada treino gera um exercício novo a cada rodada, no formato das listas de exercícios. Acerto total vale o XP inteiro e acerto parcial vale uma parte.")));
   for(const a of ["mem","arq","es","all"]){
     if(!groups[a].length) continue;
     const g=h("div",{class:"grid2"});
@@ -1178,7 +1178,7 @@ function viewSimulado(){
   if(!sim){
     const best=S.best.simulado;
     view.append(h("section",{class:"panel stack"},h("span",{class:"eyebrow"},"Chefão"),h("h2",{},"Simulado da P3"),
-      h("p",{class:"muted",style:"margin:0;max-width:62ch"},"9 questões em sequência, cobrindo os temas principais: tabela de 2 níveis (1), FIFO/LRU (2), braço do disco (2), vítima da substituição (1,5), níveis de E/S (1,5) e 4 conceitos (0,5 cada). Nota de 0 a 10, XP = nota × 20."),
+      h("p",{class:"muted",style:"margin:0;max-width:62ch"},"9 questões em sequência: tabela de 2 níveis (1), FIFO/LRU (2), braço do disco (2), vítima da substituição (1,5), níveis de E/S (1,5) e 4 conceitos (0,5 cada). Nota de 0 a 10, XP = nota × 20."),
       best!=null? h("p",{style:"margin:0"},"Sua melhor nota: ",h("b",{class:"mono"},best.toFixed(1))) : null,
       h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>{ sim={i:0,score:0,parts:[],t0:Date.now()}; render(); }},"Começar simulado"))));
     return;

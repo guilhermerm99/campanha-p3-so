@@ -177,6 +177,8 @@ td.f{background:var(--fault-bg);color:var(--fault);font-weight:600}
 /* aula: folha pautada com margem */
 .lesson{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px 22px 22px 34px;display:grid;gap:14px;position:relative}
 .lesson::before{content:"";position:absolute;top:0;bottom:0;left:18px;border-left:2px solid var(--margin)}
+.lesson>*,.lesson .stack>*{min-width:0}
+.lesson pre{overflow-x:auto;max-width:100%}
 .lesson .lsub{font-size:1.02rem;margin-top:6px}
 .lesson .explain{max-width:70ch}
 ol.steps{margin:0;padding-left:1.3em;display:grid;gap:6px;max-width:70ch}

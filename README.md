@@ -25,7 +25,7 @@ Os treinos começam com uma aula curta, com a teoria, o passo a passo e um exemp
 
 Também tem 30 cartas de revisão com repetição espaçada e um simulado de 9 questões com nota de 0 a 10. As conquistas e as estatísticas por treino mostram em que parte você ainda erra mais.
 
-O progresso fica só no navegador de quem está usando (localStorage). Trocar de navegador ou limpar os dados do site apaga tudo. Para levar o progresso a outro aparelho, use Exportar progresso, que baixa um arquivo, e Importar progresso no outro navegador. A importação substitui o progresso que já estava lá.
+O progresso fica só no navegador de quem está usando (localStorage). Trocar de navegador ou limpar os dados do site apaga tudo. Para levar o progresso a outro aparelho, use Exportar progresso, que baixa um arquivo, e Importar progresso no outro navegador. Os dois ficam na aba Conquistas. A importação substitui o progresso que já estava lá.
 
 Dá para instalar o site no celular pelo menu do navegador ("Adicionar à tela inicial" ou "Instalar app"). Depois da primeira visita ele abre também sem internet. Quando sai uma versão nova, o site mostra o aviso "Atualizar".
 
@@ -35,7 +35,7 @@ Abra o link ou o arquivo `index.html` em qualquer navegador. Não precisa instal
 
 ## Data da prova padrão
 
-Cada aluno pode colocar a data da prova na tela de missões. Se quiser que o site já abra com a data do semestre, edite esta linha no início do script em `index.html`:
+Cada aluno pode colocar a data da prova na tela de missões. Se quiser que o site já abra com a data do semestre, edite esta linha no início de `app.js`:
 
 ```js
 const DEFAULT_EXAM_DATE = "";   // ex.: "2027-05-14"
@@ -69,6 +69,6 @@ O código está sob a licença MIT (`LICENSE`). O texto original do site, ou sej
 
 As resoluções e explicações seguem os slides e as listas da disciplina e o Tanenbaum (*Sistemas Operacionais Modernos*, 4ª ed.). Não são gabarito oficial, então confira com o material da disciplina quando tiver dúvida.
 
-As fontes Atkinson Hyperlegible Next e Mono (Braille Institute) e Kalam (Indian Type Foundry) vão embutidas no arquivo, sob a SIL Open Font License.
+As fontes Atkinson Hyperlegible Next e Mono (Braille Institute) e Kalam (Indian Type Foundry) ficam na pasta `fonts/`, sob a SIL Open Font License (`fonts/OFL.txt`).
 
 Feito por [Guilherme Ribeiro de Macedo](https://github.com/guilhermerm99).

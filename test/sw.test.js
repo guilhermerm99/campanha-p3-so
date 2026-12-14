@@ -17,11 +17,11 @@ test("SW: todo item de ASSETS existe no disco",()=>{
 
 test("SW: todo arquivo servido esta em ASSETS",()=>{
   const set=new Set(ASSETS);
-  const skipRoot=/^(README\.md|LICENSE.*|sw\.js)$/, skipDirs=new Set(["test","docs","scripts"]);
+  const skipRoot=/^(README\.md|LICENSE.*|sw\.js|_config\.yml)$/, skipFiles=new Set(["fonts/OFL.txt"]), skipDirs=new Set(["test","docs","scripts"]);
   const want=[];
   for(const e of fs.readdirSync(ROOT,{withFileTypes:true})){
     if(e.name.startsWith(".")||skipRoot.test(e.name)||skipDirs.has(e.name)) continue;
-    if(e.isDirectory()){ for(const f of fs.readdirSync(path.join(ROOT,e.name))) want.push(e.name+"/"+f); }
+    if(e.isDirectory()){ for(const f of fs.readdirSync(path.join(ROOT,e.name))) if(!skipFiles.has(e.name+"/"+f)) want.push(e.name+"/"+f); }
     else want.push(e.name);
   }
   assert.ok(want.length>10);

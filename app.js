@@ -282,14 +282,14 @@ DRILLS.seek={name:"Tempo de seek",area:"es",xp:25,desc:"Cilindros percorridos e 
  gen(){ return P3.GEN.seek(Math.random); },
  render(p,box,done){
    const dirTxt = (p.alg==="FCFS"||p.alg==="SSTF") ? "" : ` Sentido inicial: ${p.dir==="sobe"?"para os maiores cilindros":"para os menores cilindros"}.`;
-   box.append(h("p",{class:"prompt"},`Disco com cilindros 0 a ${p.max}. O braço leva ${p.msPerCyl} ms para passar de um cilindro ao vizinho e ${p.retractMs} ms para a retração (volta ao início, sem contar cilindros). Cabeça no cilindro `,h("b",{},p.head),`. Algoritmo `,h("b",{},p.alg),"."+dirTxt+" Quantos cilindros o braço percorre e qual o tempo total de seek?"));
+   box.append(h("p",{class:"prompt"},`Disco com cilindros 0 a ${p.max}. O braço leva ${p.msPerCyl} ms para passar de um cilindro ao vizinho e ${p.retractMs} ms para a retração (a volta sem atender, sem contar cilindros). Cabeça no cilindro `,h("b",{},p.head),`. Algoritmo `,h("b",{},p.alg),"."+dirTxt+" Quantos cilindros o braço percorre e qual o tempo total de seek?"));
    box.append(h("p",{class:"mono muted",style:"margin:0"},"Fila (ordem de chegada): "+p.reqs.join(", ")));
    const fC=field("Cilindros percorridos","sk-c"), fT=field("Tempo total (ms)","sk-t");
    box.append(h("div",{class:"fields"},fC.el,fT.el));
    checkBtn(box,()=>{
      const s=P3.seekTime(p), retr=s.path.includes("|");
      const o1=P3.parseNum(fC.input.value)===s.cyl, o2=P3.parseNum(fT.input.value)===s.ms; mark(fC.input,o1); mark(fT.input,o2);
-     const pts=s.path.filter(x=>x!=="|"); const terms=[]; let prev=null;
+     const terms=[]; let prev=null;
      for(const x of s.path){ if(x==="|"){ prev=null; continue; } if(prev!=null) terms.push(Math.abs(x-prev)); prev=x; }
      const pathTxt=s.path.map(x=>x==="|"?"(volta)":x).join(" → ");
      const exp=`Ordem do braço: <span class="mono">${pathTxt}</span><br>Cilindros: <span class="mono">${terms.join(" + ")} = <b>${s.cyl}</b></span>${retr?" (a volta não conta)":""}.<br>Tempo: <span class="mono">${s.cyl} × ${p.msPerCyl}${retr?" + "+p.retractMs:""} = <b>${s.ms} ms</b></span>.`;
@@ -300,6 +300,7 @@ DRILLS.seek={name:"Tempo de seek",area:"es",xp:25,desc:"Cilindros percorridos e 
 /* ---- níveis de E/S */
 DRILLS.niveis={name:"Níveis do software de E/S",area:"es",xp:15,desc:"Classifique cada tarefa no nível certo (questão da lista).",
  gen(){ return P3.GEN.niveis(Math.random, LV_TASKS); },
+ unpack(o){ if(!P3.niveisValid(o,LV_TASKS)) throw new Error("p inválido"); return o; },
  render(p,box,done){
    box.append(h("p",{class:"prompt"},"Em qual dos 4 níveis do software de E/S cada tarefa é realizada?"));
    const list=h("div",{}); const choices=p.items.map(()=>null); const segs=[];
@@ -430,7 +431,7 @@ DRILLS.livres={name:"Mapa de bits x lista de livres",area:"arq",xp:20,desc:"Quan
      mark(fM.input,o1); mark(fP.input,o2); mark(fL.input,o3);
      btns.forEach(x=>{ x.b.disabled=true; if(x.k===r.smaller) x.b.classList.add("right"); else if(x.k===sel) x.b.classList.add("wrong"); });
      const bits=8*p.block;
-     const exp=`Blocos do disco: ${fmt(p.diskBytes)} ÷ ${fmt(p.block)} = <b>${fmt(r.total)}</b>.<br>Mapa de bits: <span class="mono">${fmt(r.total)} ÷ (8 × ${fmt(p.block)}) = ${fmt(r.total)} ÷ ${fmt(bits)} = <b>${fmt(r.bitmapBlocks)}</b></span> blocos (arredondado para cima).<br>Endereços úteis por bloco: <span class="mono">${fmt(p.block)} ÷ ${p.addr} − 1 = <b>${fmt(r.perBlock)}</b></span>.<br>Lista: <span class="mono">${fmt(p.free)} ÷ ${fmt(r.perBlock)} = <b>${fmt(r.listBlocks)}</b></span> blocos (arredondado para cima).<br>Ocupa menos: <b>${name[r.smaller]}</b> (${fmt(r.bitmapBlocks)} contra ${fmt(r.listBlocks)}).`;
+     const exp=`Blocos do disco: ${fmt(p.diskBytes)} ÷ ${fmt(p.block)} = <b>${fmt(r.total)}</b>.<br>Mapa de bits: <span class="mono">${fmt(r.total)} ÷ (8 × ${fmt(p.block)}) = ${fmt(r.total)} ÷ ${fmt(bits)} = <b>${fmt(r.bitmapBlocks)}</b></span> blocos (arredondado para cima).<br>Endereços úteis por bloco: <span class="mono">${fmt(p.block)} ÷ ${p.addr} − 1 = <b>${fmt(r.perBlock)}</b></span>.<br>Lista: <span class="mono">${fmt(p.free)} ÷ ${fmt(r.perBlock)} = <b>${fmt(r.listBlocks)}</b></span> blocos (arredondado para cima).<br>Ocupa menos: <b>${name[r.smaller]}</b> (${fmt(r.bitmapBlocks)} contra ${fmt(r.listBlocks)}). A lista só ocupa menos com o disco quase cheio, porque seu tamanho cresce com os blocos livres; o mapa de bits tem tamanho fixo.`;
      return {frac:[o1,o2,o3,o4].filter(Boolean).length/4, exp};
    },done);
  }};

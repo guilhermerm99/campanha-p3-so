@@ -107,7 +107,7 @@ function diskOrder(alg,head,dir,reqs,max){
     const end = dir==="sobe"?max:0, otherEnd = dir==="sobe"?0:max;
     if(alg==="LOOK"){ order=[...first,...second]; path=[head,...order]; }
     else if(alg==="SCAN"){ order=[...first,...second]; path=[head,...first, ...(second.length?[end]:[]), ...second]; }
-    else if(alg==="C-LOOK"){ const s2=second.slice().reverse(); order=[...first,...s2]; path=[head,...first,"|",...s2]; }
+    else if(alg==="C-LOOK"){ const s2=second.slice().reverse(); order=[...first,...s2]; path=[head,...first,...(s2.length?["|",...s2]:[])]; }
     else { const s2=second.slice().reverse(); order=[...first,...s2]; path=[head,...first,...(s2.length?[end,"|",otherEnd]:[]),...s2]; }
   }
   let dist=0, prev=null;
@@ -398,10 +398,10 @@ function sameShape(c,ref){
 /* Aceita se tiver a forma de algum p que o gerador produz; as chaves em enums
    (strings de um conjunto fechado) também precisam ter um valor que o gerador produz. */
 function matchesGen(gen,cand,opts){
-  opts=opts||{}; const n=opts.n||120, enums=opts.enums||[];
+  opts=opts||{}; const n=opts.n||400, enums=opts.enums||[];
   const refs=[]; for(let i=0;i<n;i++) refs.push(gen());
   if(!refs.some(r=>sameShape(cand,r))) return false;
-  // faixas: cada número (e cada comprimento de array) precisa caber no que o gerador produz, com folga de 2x
+  // faixas: cada número (e cada comprimento) cabe no que o gerador produz, com folga de 2x no teto; campo sempre positivo não aceita 0 (piso min/2, no máximo 1)
   const num={}, len={};
   const walk=(v,path,f)=>{
     if(typeof v==="number") f.num(path,v);
@@ -414,13 +414,18 @@ function matchesGen(gen,cand,opts){
   let ok=true;
   walk(cand,"",{
     num:(p,x)=>{ const o=num[p]; if(!o){ ok=false; return; }
-      const lo=o.min>=0?0:o.min*2, hi=o.max>=0?o.max*2:0; if(x<lo||x>hi) ok=false; },
+      const lo=o.min>0?Math.min(o.min/2,1):o.min===0?0:o.min*2, hi=o.max>=0?o.max*2:0; if(x<lo||x>hi) ok=false; },
     len:(p,x)=>{ if(x>2*(len[p]||0)) ok=false; }});
   if(!ok) return false;
   return enums.every(k=>!(k in cand)||refs.some(r=>r[k]===cand[k]));
 }
 function publicBase(loc){
   return /^https?:$/.test(loc.protocol)?loc.origin+loc.pathname:"https://guilhermerm99.github.io/campanha-p3-so/";
+}
+
+/* Cada item de niveis precisa ser um par [tarefa, nível] de tasks. */
+function niveisValid(p,tasks){
+  return !!p&&Array.isArray(p.items)&&p.items.every(it=>Array.isArray(it)&&it.length===2&&tasks.some(t=>t[0]===it[0]&&t[1]===it[1]));
 }
 
 /* Valida e saneia um progresso importado. Nunca altera o objeto recebido. */
@@ -455,7 +460,7 @@ const API={
   makeRng, rndWith, pickWith, shuffleWith,
   parseNum,
   translate, multi, simulate, victimSolve, diskOrder, seekTime, clockQuantum, clockRegister, posRun, fatChain, inodeBlock, inodeMax, freeSpace, parseKB, sizeLabel,
-  encodeParams, decodeParams, issueUrl, sameShape, matchesGen, publicBase, validateState,
+  encodeParams, decodeParams, issueUrl, sameShape, matchesGen, niveisValid, publicBase, validateState,
   GEN,
 };
 (typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);

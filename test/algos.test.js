@@ -313,10 +313,27 @@ test("sameShape rejeita injeção, chaves extras, NaN e arrays grandes", () => {
 });
 test("matchesGen rejeita valor fora do conjunto do gerador", () => {
   const gen=()=>({alg:["FIFO","LRU"][Math.floor(Math.random()*2)],n:1});
-  assert.ok(P3.matchesGen(gen,{alg:"LRU",n:3},{enums:["alg"]}));
-  assert.ok(!P3.matchesGen(gen,{alg:"zzz",n:3},{enums:["alg"]}));
+  assert.ok(P3.matchesGen(gen,{alg:"LRU",n:2},{enums:["alg"]}));
+  assert.ok(!P3.matchesGen(gen,{alg:"zzz",n:1},{enums:["alg"]}));
 });
 test("publicBase usa o site público fora de http(s)", () => {
   assert.equal(P3.publicBase({protocol:"file:",origin:"null",pathname:"/C:/Users/x/index.html"}),"https://guilhermerm99.github.io/campanha-p3-so/");
   assert.equal(P3.publicBase({protocol:"https:",origin:"https://a.io",pathname:"/p/"}),"https://a.io/p/");
+});
+
+test("matchesGen limita os valores aceitos", () => {
+  const rand=P3.makeRng(11);
+  const subst=()=>P3.GEN.subst(rand), pos=()=>P3.GEN.pos(rand);
+  const ps=JSON.parse(JSON.stringify(subst()));
+  assert.ok(P3.matchesGen(subst,ps,{enums:["alg"]}));
+  assert.ok(!P3.matchesGen(subst,{...ps,nf:1e15},{enums:["alg"]}));
+  assert.ok(!P3.matchesGen(subst,{...ps,nf:-1},{enums:["alg"]}));
+  assert.ok(!P3.matchesGen(subst,{...ps,refs:Array(64).fill(1)},{enums:["alg"]}));
+  const pp=JSON.parse(JSON.stringify(pos()));
+  assert.ok(P3.matchesGen(pos,pp));
+  assert.ok(!P3.matchesGen(pos,{...pp,ops:[["seek",4e9],["write","XY"]]}));
+  for(const k of Object.keys(P3.GEN)){
+    const gen=()=>P3.GEN[k](rand);
+    for(let i=0;i<200;i++) assert.ok(P3.matchesGen(gen,JSON.parse(JSON.stringify(gen())),{enums:["alg","dir","mode","kind","unit","ask"]}), k);
+  }
 });

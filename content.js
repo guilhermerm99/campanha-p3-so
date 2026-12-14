@@ -9,7 +9,7 @@ const MISSIONS=[
  {id:"qua", off:-2, label:"Dia 3", title:"Arquivos", tag:"arq",
   tasks:[["pos",3,"Acompanhar 3 posições correntes"],["fat",2,"Seguir 2 cadeias na tabela de blocos"],["inode",3,"Achar 3 blocos via i-nodo"],["quiz:arq",5,"Acertar 5 perguntas de arquivos"],["cartas:arq",6,"Revisar 6 cartas de arquivos"]]},
  {id:"qui", off:-1, label:"Dia 4", title:"E/S, disco e clock", tag:"es",
-  tasks:[["disco",4,"Ordenar 4 filas do braço do disco"],["niveis",2,"Classificar 2 rodadas de níveis de E/S"],["quiz:es",5,"Acertar 5 perguntas de E/S"],["cartas:es",6,"Revisar 6 cartas de E/S"]]},
+  tasks:[["disco",4,"Ordenar 4 filas do braço do disco"],["seek",2,"Calcular 2 tempos de seek"],["niveis",2,"Classificar 2 rodadas de níveis de E/S"],["quiz:es",5,"Acertar 5 perguntas de E/S"],["cartas:es",6,"Revisar 6 cartas de E/S"]]},
  {id:"sex", off:0, label:"Dia da prova", title:"Dia da prova", tag:"all",
   tasks:[["simulado",1,"Fazer 1 simulado de aquecimento"],["cartas:any",8,"Revisar 8 cartas de qualquer tema"]]},
 ];

@@ -115,6 +115,12 @@ function diskOrder(alg,head,dir,reqs,max){
   return {order,path,dist};
 }
 
+/* ---- tempo de seek: cilindros × ms por cilindro, mais a retração se houver volta (C-SCAN, C-LOOK) */
+function seekTime({alg,head,dir,reqs,max,msPerCyl,retractMs}){
+  const s=diskOrder(alg,head,dir,reqs,max);
+  return {path:s.path, cyl:s.dist, ms:s.dist*msPerCyl+(s.path.includes("|")?retractMs:0)};
+}
+
 /* ---- posição corrente */
 function posRun(p){ let f=p.content.split(""), pos=0, lastRead="", trace=[];
   for(const o of p.ops){
@@ -195,6 +201,26 @@ GEN.disco=function(rand,sel){
   }
 };
 
+// Cilindros e ms inteiros; pedido pode cair na cabeça; SSTF sem empate.
+GEN.seek=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand), shuffle=shuffleWith(rand);
+  for(;;){
+    const alg=pick(["FCFS","SSTF","SCAN","LOOK","C-SCAN","C-LOOK"]);
+    const max=pick([44,99,199]), msPerCyl=pick([1,2,3,5,6]), retractMs=pick([10,18,20]);
+    const head=rnd(Math.floor(max*0.2),Math.floor(max*0.8)); const n=rnd(5,7);
+    const set=new Set(); if(rand()<0.3) set.add(head);
+    while(set.size<n) set.add(rnd(0,max));
+    const reqs=shuffle([...set]); const dir=pick(["sobe","desce"]);
+    if(alg==="SSTF"){
+      let pos=head, left=reqs.slice(), tie=false;
+      while(left.length){ left.sort((a,b)=>Math.abs(a-pos)-Math.abs(b-pos)); if(left.length>1 && Math.abs(left[0]-pos)===Math.abs(left[1]-pos)) tie=true; pos=left.shift(); }
+      if(tie) continue;
+    }
+    if(alg!=="FCFS"&&alg!=="SSTF"){ if(!reqs.some(r=>r>head)||!reqs.some(r=>r<head)) continue; }
+    return {alg,head,dir,reqs,max,msPerCyl,retractMs};
+  }
+};
+
 GEN.pos=function(rand){
   const rnd=rndWith(rand), pick=pickWith(rand);
   const content="AbcdefghijKLMNOPQRST"; const ops=[["open"]]; let n=rnd(3,4);
@@ -229,7 +255,7 @@ GEN.niveis=function(rand,tasks){
 const API={
   makeRng, rndWith, pickWith, shuffleWith,
   parseNum,
-  translate, multi, simulate, victimSolve, diskOrder, posRun, fatChain, inodeBlock,
+  translate, multi, simulate, victimSolve, diskOrder, seekTime, posRun, fatChain, inodeBlock,
   GEN,
 };
 (typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);

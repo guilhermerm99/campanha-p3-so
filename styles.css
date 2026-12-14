@@ -55,6 +55,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;min-width:0}
 input{font-family:var(--f-mono)}
 a{color:var(--accent)}
+.report{margin:8px 0 0;font-size:.85rem}
+.report-link{font-size:.85rem;color:var(--muted)}
 
 /* cabeçalho */
 .status{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;padding-block:16px 0;

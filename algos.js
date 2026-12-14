@@ -318,11 +318,53 @@ GEN.niveis=function(rand,tasks){
   return {items:shuffleWith(rand)(tasks).slice(0,5)};
 };
 
+/* ============================================================ reportar erro */
+const REPO_ISSUES="https://github.com/guilhermerm99/campanha-p3-so/issues/new";
+const ISSUE_MAX=7000;
+function encodeParams(obj){
+  const bytes=new TextEncoder().encode(JSON.stringify(obj));
+  let bin=""; for(let i=0;i<bytes.length;i++) bin+=String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function decodeParams(s){
+  try{
+    if(typeof s!=="string"||!s) return null;
+    const b64=s.replace(/-/g,"+").replace(/_/g,"/");
+    const bin=atob(b64+"=".repeat((4-b64.length%4)%4));
+    const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+    const o=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    return o&&typeof o==="object"&&!Array.isArray(o)?o:null;
+  }catch(e){ return null; }
+}
+function issueUrl({where,params,answer,expected,link}){
+  const cut=(t,n)=>t.length>n?t.slice(0,Math.max(0,n))+" (cortado)":t;
+  const str=v=>v==null?"":typeof v==="string"?v:JSON.stringify(v);
+  const w=String(where==null?"":where);
+  const build=(pn,an)=>{
+    const lines=[];
+    if(link) lines.push("Reproduzir: "+link);
+    const ps=str(params); if(ps) lines.push("Parâmetros: "+cut(ps,pn));
+    if(str(answer)) lines.push("Resposta do aluno: "+cut(str(answer),an));
+    if(str(expected)) lines.push("Resposta esperada: "+cut(str(expected),an));
+    const q=new URLSearchParams({template:"erro-no-conteudo.yml",title:"Erro em "+w,onde:w,detalhes:lines.join("\n")});
+    return REPO_ISSUES+"?"+q.toString().replace(/\+/g,"%20");
+  };
+  let pn=str(params).length, an=Math.max(str(answer).length,str(expected).length);
+  let url=build(pn,an);
+  while(url.length>ISSUE_MAX&&(pn>0||an>0)){
+    if(pn>0) pn=Math.floor(pn/2); else an=Math.floor(an/2);
+    url=build(pn,an);
+  }
+  if(url.length>ISSUE_MAX&&link){ link=null; url=build(0,0); }
+  return url;
+}
+
 /* ============================================================ export */
 const API={
   makeRng, rndWith, pickWith, shuffleWith,
   parseNum,
   translate, multi, simulate, victimSolve, diskOrder, seekTime, clockQuantum, clockRegister, posRun, fatChain, inodeBlock, inodeMax, freeSpace, parseKB, sizeLabel,
+  encodeParams, decodeParams, issueUrl,
   GEN,
 };
 (typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);

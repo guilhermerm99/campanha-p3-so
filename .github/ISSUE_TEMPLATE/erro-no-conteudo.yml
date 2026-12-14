@@ -1,0 +1,32 @@
+name: Erro no conteúdo
+description: Gabarito, enunciado, aula ou carta com resposta errada ou duvidosa.
+body:
+  - type: input
+    id: onde
+    attributes:
+      label: Onde
+      description: Treino, aula ou carta em que o erro apareceu.
+    validations:
+      required: true
+  - type: textarea
+    id: detalhes
+    attributes:
+      label: Detalhes do exercício
+      description: Link para reabrir o exercício, parâmetros, resposta dada e resposta esperada. Costuma vir preenchido pelo link do site.
+    validations:
+      required: false
+  - type: textarea
+    id: o-que-esta-errado
+    attributes:
+      label: O que está errado
+      description: Descreva o erro que você viu.
+    validations:
+      required: true
+  - type: textarea
+    id: o-que-deveria-ser
+    attributes:
+      label: O que deveria ser
+      description: Qual é o certo.
+      placeholder: Cite a fonte, como o slide, a lista ou o livro (com a página).
+    validations:
+      required: true

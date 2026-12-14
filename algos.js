@@ -43,7 +43,7 @@ function parseNum(s){
   }
   if(s==="") return NaN;
   if((m = s.match(/^2\^(\d+)$/))) return 2 ** +m[1] * mult;
-  if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g,"");          // ponto de milhar
+  if(/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g,"");          // ponto de milhar
   s = s.replace(",",".");
   const v = Number(s);
   return v * mult;

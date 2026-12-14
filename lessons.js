@@ -114,6 +114,16 @@ const LESSONS={
    P_("Mesmo i-nodo, agora com indireto duplo: blocos = 10 + 256 + 256² = 10 + 256 + 65.536 = 65.802. Tamanho = 65.802 × 1 KB = 65.802 KB, que dá <b>64,26 MB</b> (1 MB = 1024 KB)."),
    NOTE("Quando há duplo ou triplo, só o último termo pesa: no exemplo, 65.536 dos 65.802 blocos. Com triplo, n³ domina, e o resultado passa de GB."),
  ]},
+ livres:{t:"Mapa de bits e lista de livres", body:()=>[
+   P_("O sistema de arquivos precisa saber quais blocos do disco estão livres. As duas estruturas clássicas ocupam espaço em blocos do próprio disco, e o que muda é quanto cada uma ocupa."),
+   SUB("Mapa de bits"),
+   P_("Um bit por bloco do disco. Blocos do disco = tamanho do disco ÷ tamanho do bloco. Blocos do mapa = blocos do disco ÷ (8 × tamanho do bloco), arredondado para cima, porque um bloco guarda 8 × tamanho do bloco bits. O tamanho do mapa não depende de quantos blocos estão livres."),
+   SUB("Lista de livres"),
+   P_("Cada bloco da lista guarda endereços de blocos livres. A última posição não é um bloco livre: ela aponta para o próximo bloco da lista. Por isso cabem <b>(bloco ÷ endereço) − 1</b> endereços úteis por bloco. Blocos da lista = blocos livres ÷ esse valor, arredondado para cima. O tamanho da lista cai conforme o disco enche."),
+   SUB("Exemplo do livro"),
+   P_("Disco de 1 TB, bloco de 1 KB, endereço de 4 bytes. Blocos do disco = 2<sup>40</sup> ÷ 2<sup>10</sup> = 2<sup>30</sup>. Mapa de bits = 2<sup>30</sup> ÷ (8 × 1024) = <b>131.072 blocos</b> (128 MB). Lista com o disco vazio: endereços por bloco = 1024 ÷ 4 − 1 = 255, então 2<sup>30</sup> ÷ 255 = <b>4.210.753 blocos</b> (cerca de 4 GB). Com o disco vazio, o mapa de bits ocupa bem menos."),
+   NOTE("Os números do livro servem como ordem de grandeza: o mapa tem tamanho fixo e a lista cresce com a quantidade de blocos livres. Com poucos blocos livres a lista fica menor que o mapa. Convenção: nos slides, para os blocos livres do disco, livre = 1 e alocado = 0; no gerenciamento de memória o slide usa o contrário."),
+ ]},
  "area-mem":{t:"Teoria de memória virtual", body:()=>[
    P_("Esta aula cobre o que as perguntas e as cartas de memória cobram. Os cálculos (tradução, tabela de 2 níveis, FIFO/LRU, quem sai) têm aula própria em cada treino."),
    SUB("Compactação, overlay e memória virtual"),

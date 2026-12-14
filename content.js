@@ -7,7 +7,7 @@ const MISSIONS=[
  {id:"ter", off:-3, label:"Dia 2", title:"Substituição de páginas", tag:"mem",
   tasks:[["subst",4,"Simular 4 strings de referência"],["vitima",4,"Escolher a vítima em 4 tabelas"],["quiz:mem",5,"Acertar 5 perguntas de memória"],["cartas:mem",6,"Revisar 6 cartas de memória"]]},
  {id:"qua", off:-2, label:"Dia 3", title:"Arquivos", tag:"arq",
-  tasks:[["pos",3,"Acompanhar 3 posições correntes"],["fat",2,"Seguir 2 cadeias na tabela de blocos"],["inode",3,"Achar 3 blocos via i-nodo"],["inodemax",2,"Calcular 2 tamanhos máximos"],["quiz:arq",5,"Acertar 5 perguntas de arquivos"],["cartas:arq",6,"Revisar 6 cartas de arquivos"]]},
+  tasks:[["pos",3,"Acompanhar 3 posições correntes"],["fat",2,"Seguir 2 cadeias na tabela de blocos"],["inode",3,"Achar 3 blocos via i-nodo"],["inodemax",2,"Calcular 2 tamanhos máximos"],["livres",2,"Comparar 2 vezes mapa de bits e lista"],["quiz:arq",5,"Acertar 5 perguntas de arquivos"],["cartas:arq",6,"Revisar 6 cartas de arquivos"]]},
  {id:"qui", off:-1, label:"Dia 4", title:"E/S, disco e clock", tag:"es",
   tasks:[["disco",4,"Ordenar 4 filas do braço do disco"],["seek",2,"Calcular 2 tempos de seek"],["niveis",2,"Classificar 2 rodadas de níveis de E/S"],["quiz:es",5,"Acertar 5 perguntas de E/S"],["cartas:es",6,"Revisar 6 cartas de E/S"]]},
  {id:"sex", off:0, label:"Dia da prova", title:"Dia da prova", tag:"all",

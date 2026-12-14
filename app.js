@@ -370,6 +370,33 @@ DRILLS.inodemax={name:"Tamanho máximo (i-nodo)",area:"arq",xp:20,desc:"Diretos 
    },done);
  }};
 
+/* ---- mapa de bits x lista de livres */
+DRILLS.livres={name:"Mapa de bits x lista de livres",area:"arq",xp:20,desc:"Quantos blocos o mapa de bits e a lista de livres ocupam, e qual ocupa menos naquele disco.",
+ gen(){ return P3.GEN.livres(Math.random); },
+ render(p,box,done){
+   const fmt=x=>x.toLocaleString("pt-BR"), r0=P3.freeSpace(p);
+   const disk=p.diskBytes>=2**40?(p.diskBytes/2**40)+" TB":(p.diskBytes/2**30)+" GB";
+   const pct=(p.free/r0.total*100).toLocaleString("pt-BR",{maximumFractionDigits:1});
+   box.append(h("p",{class:"prompt"},`Disco de ${disk}, blocos de ${fmt(p.block)} bytes, endereço de bloco de ${p.addr} bytes. Há ${fmt(p.free)} blocos livres (${pct}% do disco). Quantos blocos ocupam o mapa de bits e a lista de livres? Qual dos dois ocupa menos agora?`));
+   const fM=field("Blocos do mapa de bits","lv-m"), fP=field("Endereços úteis por bloco da lista","lv-p"), fL=field("Blocos da lista de livres","lv-l");
+   box.append(h("div",{class:"fields"},fM.el,fP.el,fL.el));
+   const opts=[["bitmap","Mapa de bits"],["lista","Lista de livres"],["empate","Empate"]]; let sel=null;
+   const pickRow=h("div",{class:"row"},h("span",{class:"muted"},"Ocupa menos:"));
+   const btns=opts.map(([k,t])=>{ const b=h("button",{class:"victim-pick","aria-pressed":"false"},t);
+     b.addEventListener("click",()=>{ sel=k; btns.forEach(x=>x.b.setAttribute("aria-pressed",String(x.k===k))); });
+     pickRow.append(b); return {k,b}; });
+   box.append(pickRow);
+   checkBtn(box,()=>{
+     const r=P3.freeSpace(p), name={bitmap:"o mapa de bits",lista:"a lista de livres",empate:"nenhum dos dois (empate)"};
+     const o1=P3.parseNum(fM.input.value)===r.bitmapBlocks, o2=P3.parseNum(fP.input.value)===r.perBlock, o3=P3.parseNum(fL.input.value)===r.listBlocks, o4=sel===r.smaller;
+     mark(fM.input,o1); mark(fP.input,o2); mark(fL.input,o3);
+     btns.forEach(x=>{ x.b.disabled=true; if(x.k===r.smaller) x.b.classList.add("right"); else if(x.k===sel) x.b.classList.add("wrong"); });
+     const bits=8*p.block;
+     const exp=`Blocos do disco: ${fmt(p.diskBytes)} ÷ ${fmt(p.block)} = <b>${fmt(r.total)}</b>.<br>Mapa de bits: <span class="mono">${fmt(r.total)} ÷ (8 × ${fmt(p.block)}) = ${fmt(r.total)} ÷ ${fmt(bits)} = <b>${fmt(r.bitmapBlocks)}</b></span> blocos (arredondado para cima).<br>Endereços úteis por bloco: <span class="mono">${fmt(p.block)} ÷ ${p.addr} − 1 = <b>${fmt(r.perBlock)}</b></span>.<br>Lista: <span class="mono">${fmt(p.free)} ÷ ${fmt(r.perBlock)} = <b>${fmt(r.listBlocks)}</b></span> blocos (arredondado para cima).<br>Ocupa menos: <b>${name[r.smaller]}</b> (${fmt(r.bitmapBlocks)} contra ${fmt(r.listBlocks)}).`;
+     return {frac:[o1,o2,o3,o4].filter(Boolean).length/4, exp};
+   },done);
+ }};
+
 /* ---- perguntas de conceito */
 DRILLS.quiz={name:"Perguntas de conceito",area:"all",xp:10,desc:"Múltipla escolha com o vocabulário dos slides.",
  gen(area){ const pool=QUIZ.filter(q=>!area||area==="all"||q.a===area); const q=pick(pool); return {q, order:shuffle(q.o.map((_,i)=>i))}; },

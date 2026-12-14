@@ -164,6 +164,17 @@ function sizeLabel(kb){
   return kb+" KB";
 }
 
+/* ---- mapa de bits x lista de livres: 1 bit por bloco x blocos de lista com (bloco/endereço − 1) endereços úteis
+   (a última posição de cada bloco de lista aponta para o próximo bloco da lista) */
+function freeSpace({diskBytes,block,addr,free}){
+  const total=diskBytes/block;
+  const bitmapBlocks=Math.ceil(total/(8*block));
+  const perBlock=block/addr-1;
+  const listBlocks=Math.ceil(free/perBlock);
+  const smaller=listBlocks===bitmapBlocks?"empate":(bitmapBlocks<listBlocks?"bitmap":"lista");
+  return {total,bitmapBlocks,perBlock,listBlocks,smaller};
+}
+
 /* ============================================================ geradores
    Cada um é (rand, ...args) → p, no formato que o render do treino espera. */
 const GEN={};
@@ -246,6 +257,14 @@ GEN.inodemax=function(rand){
   return {block:pick([512,1024,2048,4096]), addr:pick([2,4]), direct:pick([8,10,12]), levels:pick([1,2,3])};
 };
 
+// discos em potências de 2 e block em potência de 2: total e free inteiros; free ≥ 1 mesmo com fração pequena.
+GEN.livres=function(rand){
+  const pick=pickWith(rand);
+  const diskBytes=pick([2**30,16*2**30,256*2**30,2**40]), block=pick([512,1024,4096]);
+  const total=diskBytes/block;
+  return {diskBytes, block, addr:4, free:Math.max(1,Math.round(total*pick([1,0.5,0.1,0.01,0.001])))};
+};
+
 GEN.pos=function(rand){
   const rnd=rndWith(rand), pick=pickWith(rand);
   const content="AbcdefghijKLMNOPQRST"; const ops=[["open"]]; let n=rnd(3,4);
@@ -280,7 +299,7 @@ GEN.niveis=function(rand,tasks){
 const API={
   makeRng, rndWith, pickWith, shuffleWith,
   parseNum,
-  translate, multi, simulate, victimSolve, diskOrder, seekTime, posRun, fatChain, inodeBlock, inodeMax, parseKB, sizeLabel,
+  translate, multi, simulate, victimSolve, diskOrder, seekTime, posRun, fatChain, inodeBlock, inodeMax, freeSpace, parseKB, sizeLabel,
   GEN,
 };
 (typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);

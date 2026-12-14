@@ -199,14 +199,7 @@ const DRILLS={};
 
 /* ---- tradução de endereço */
 DRILLS.trad={name:"Tradução de endereço",area:"mem",xp:20,desc:"Endereço virtual → página, deslocamento e endereço físico.",
- gen(){
-   const ps=pick([1024,2048,4096]); const frames=shuffle([...Array(16).keys()]);
-   const table=[]; const absent=new Set(shuffle([0,1,2,3,4,5]).slice(0,rnd(1,2)));
-   for(let i=0;i<6;i++) table.push(absent.has(i)?null:frames[i]);
-   const page = Math.random()<0.22 ? [...absent][0] : pick([0,1,2,3,4,5].filter(i=>!absent.has(i)));
-   const off=rnd(1,ps-1); const va=page*ps+off;
-   return {ps,table,page,off,va,pa: table[page]==null?null:table[page]*ps+off};
- },
+ gen(){ return P3.GEN.trad(Math.random); },
  render(p,box,done){
    box.append(h("p",{class:"prompt"},`Páginas de ${p.ps/1024} KB (${p.ps} bytes). A CPU gera o endereço virtual `,h("code",{},p.va),". Que endereço a MMU coloca no barramento?"));
    const tb=h("table",{class:"t"},h("tr",{},h("th",{},"Página"),...p.table.map((_,i)=>h("th",{},i))),h("tr",{},h("th",{},"Frame"),...p.table.map(f=>h("td",{},f==null?"—":f))));
@@ -228,19 +221,18 @@ DRILLS.trad={name:"Tradução de endereço",area:"mem",xp:20,desc:"Endereço vir
 
 /* ---- tabela de 2 níveis */
 DRILLS.multi={name:"Tabela de 2 níveis",area:"mem",xp:20,desc:"Desenho da prova: campos p1 | p2 | d, achar x, y e o tamanho da página.",
- gen(){ const d=pick([10,11,12,13]); const a=rnd(6,10); const b=32-a-d; return {a,b,d}; },
+ gen(){ return P3.GEN.multi(Math.random); },
  render(p,box,done){
    box.append(h("p",{class:"prompt"},"Endereço virtual de 32 bits dividido como no desenho usado em sala. A tabela de 1º nível vai de 0 a ",h("b",{},"x"),"; cada tabela de 2º nível vai de 0 a ",h("b",{},"y"),"."));
    box.append(h("div",{class:"tblwrap"},h("table",{class:"t"},h("tr",{},h("th",{},"p1"),h("th",{},"p2"),h("th",{},"d")),h("tr",{},h("td",{},p.a+" bits"),h("td",{},p.b+" bits"),h("td",{},p.d+" bits")))));
    const fx=field("x (último índice do 1º nível)","m-x"), fy=field("y (último índice do 2º nível)","m-y"), fs=field("Tamanho da página (bytes)","m-s"), fn=field("Nº de páginas = 2^…","m-n");
    box.append(h("div",{class:"fields"},fx.el,fy.el,fs.el,fn.el));
    checkBtn(box,()=>{
-     const X=2**p.a, Y=2**p.b;
+     const {X,Y,pageSize,nExp}=P3.multi(p);
      const vx=+fx.input.value, vy=+fy.input.value;
      const okx = vx===X-1 || vx===X, oky = vy===Y-1 || vy===Y;
-     const num=s=>{ s=String(s).trim().toLowerCase().replace(/\s+/g,"").replace(/bytes?$/,"").replace(/b$/,""); let m; if((m=s.match(/^2\^(\d+)$/))) return 2**+m[1]; if((m=s.match(/^(\d+)k$/))) return +m[1]*1024; return s===""?NaN:+s; };
      const rawN=fn.input.value.trim();
-     const oks = num(fs.input.value)===2**p.d, okn = (/^\d+$/.test(rawN) && +rawN===p.a+p.b) || num(rawN)===2**(p.a+p.b);
+     const oks = P3.parseNum(fs.input.value)===pageSize, okn = (/^\d+$/.test(rawN) && +rawN===nExp) || P3.parseNum(rawN)===2**nExp;
      [[fx.input,okx],[fy.input,oky],[fs.input,oks],[fn.input,okn]].forEach(([i,o])=>mark(i,o));
      const n=[okx,oky,oks,okn].filter(Boolean).length;
      let exp=`Organização: tabela multinível (2 níveis). Página: campos de ${p.a} e ${p.b} bits; deslocamento: ${p.d} bits.<br>x = 2^${p.a} − 1 = <b>${X-1}</b> (a tabela tem ${X} entradas). y = 2^${p.b} − 1 = <b>${Y-1}</b> (${Y} entradas). Página = 2^${p.d} = <b>${2**p.d}</b> bytes. Nº de páginas = 2^${p.a+p.b}.`;
@@ -250,33 +242,8 @@ DRILLS.multi={name:"Tabela de 2 níveis",area:"mem",xp:20,desc:"Desenho da prova
  }};
 
 /* ---- substituição de páginas */
-function simulate(refs,nf,alg){
-  const steps=[]; let mem=[]; // FIFO: ordem de chegada; LRU: ordem de uso; OPT: slots
-  for(let i=0;i<refs.length;i++){
-    const p=refs[i]; let fault=false, victim=null;
-    if(mem.includes(p)){
-      if(alg==="LRU"){ mem=mem.filter(x=>x!==p); mem.push(p); }
-    } else {
-      fault=true;
-      if(mem.length<nf){ mem.push(p); }
-      else if(alg==="FIFO"||alg==="LRU"){ victim=mem.shift(); mem.push(p); }
-      else { // ótimo
-        let best=-1, idx=0;
-        mem.forEach((q,j)=>{ let nx=refs.indexOf(q,i+1); if(nx<0) nx=Infinity; if(nx>best){best=nx; idx=j;} });
-        victim=mem[idx]; mem[idx]=p;
-      }
-    }
-    steps.push({p,fault,victim,mem:mem.slice()});
-  }
-  return steps;
-}
 DRILLS.subst={name:"FIFO · LRU · Ótimo",area:"mem",xp:30,desc:"Marque onde ocorrem os page faults numa string de referência.",
- gen(){
-   const nf=pick([3,3,4]); const alg=pick(["FIFO","FIFO","LRU","LRU","Ótimo"]);
-   const n=rnd(10,12); const pages=shuffle([0,1,2,3,4,5,6,7]).slice(0,nf+2); const refs=[];
-   for(let i=0;i<n;i++){ refs.push(i>0 && Math.random()<0.35 ? pick(refs.slice(-3)) : pick(pages)); }
-   return {nf,alg,refs};
- },
+ gen(){ return P3.GEN.subst(Math.random); },
  render(p,box,done){
    const algKey=p.alg==="Ótimo"?"OPT":p.alg;
    box.append(h("p",{class:"prompt"},`${p.nf} frames, inicialmente vazios. Algoritmo `,h("b",{},p.alg),". Toque nas referências que causam ",h("b",{},"page fault"),"."));
@@ -285,7 +252,7 @@ DRILLS.subst={name:"FIFO · LRU · Ótimo",area:"mem",xp:30,desc:"Marque onde oc
    const upd=()=>cnt.textContent=btns.filter(b=>b.getAttribute("aria-pressed")==="true").length+" faltas marcadas";
    box.append(refs,cnt);
    checkBtn(box,()=>{
-     const st=simulate(p.refs,p.nf,algKey); let right=0;
+     const st=P3.simulate(p.refs,p.nf,algKey); let right=0;
      btns.forEach((b,i)=>{ b.dataset.lock=1; const mine=b.getAttribute("aria-pressed")==="true"; const ok=mine===st[i].fault; if(ok) right++; b.classList.add(ok?"right":"wrong"); });
      const total=st.filter(s=>s.fault).length;
      const order = p.alg==="FIFO"?"como a professora escreve: coluna só nas faltas, página mais nova em cima":p.alg==="LRU"?"como a professora escreve: coluna em toda referência, inclusive acertos, porque a ordem muda; usada mais recentemente em cima":"como a professora escreve: só o conjunto de páginas, entre parênteses, nas faltas; a ordem não importa";
@@ -301,27 +268,7 @@ DRILLS.subst={name:"FIFO · LRU · Ótimo",area:"mem",xp:30,desc:"Marque onde oc
 
 /* ---- escolha da vítima */
 DRILLS.vitima={name:"Quem sai?",area:"mem",xp:20,desc:"NRU, FIFO, segunda chance, relógio, NFU e aging sobre a mesma tabela.",
- gen(){
-   const alg=pick(["NRU","FIFO","Segunda chance","Relógio","NFU","Aging"]);
-   const pages=shuffle([...Array(30).keys()]).slice(0,5);
-   const load=shuffle([1,2,3,4,5]).map(x=>x*5+rnd(0,3));
-   const rows=pages.map((pg,i)=>({pg,fr:i,R:rnd(0,1),M:rnd(0,1),t:load[i]}));
-   // garantir pelo menos um R=0 na maioria das vezes, e unicidade onde importa
-   if(Math.random()<0.85 && rows.every(r=>r.R)) rows[rnd(0,4)].R=0;
-   const cnts=shuffle([3,12,47,150,980,2310,64,7,511,88]).slice(0,5); rows.forEach((r,i)=>r.c=cnts[i]);
-   const ages=shuffle(["00010000","10000000","01100000","00100110","11000001","00000101","01010101","10110000"]).slice(0,5); rows.forEach((r,i)=>r.ag=ages[i]);
-   const ptr=rnd(0,4); const circle=shuffle(rows.map(r=>r.pg));
-   return {alg,rows,ptr,circle};
- },
- solve(p){
-   const R=p.rows;
-   if(p.alg==="NRU"){ const cls=r=>2*r.R+r.M; const m=Math.min(...R.map(cls)); return {ok:R.filter(r=>cls(r)===m).map(r=>r.pg), why:`Menor classe não vazia: ${m} (R=${m>>1}, M=${m&1}). Qualquer página dessa classe pode sair (escolha aleatória).`}; }
-   if(p.alg==="FIFO"){ const v=R.slice().sort((a,b)=>a.t-b.t)[0]; return {ok:[v.pg], why:`A página ${v.pg} foi carregada primeiro (t = ${v.t}). O FIFO ignora R e M.`}; }
-   if(p.alg==="Segunda chance"){ const q=R.slice().sort((a,b)=>a.t-b.t); const passed=[]; for(const r of q){ if(r.R===0) return {ok:[r.pg], why:(passed.length?`${passed.join(", ")} têm R = 1: zera R e vai para o fim da fila. `:"")+`A página ${r.pg} é a mais antiga com R = 0.`}; passed.push(r.pg);} return {ok:[q[0].pg], why:"Todas têm R = 1: o algoritmo zera tudo, dá a volta e tira a mais antiga (vira FIFO)."}; }
-   if(p.alg==="Relógio"){ const byPg=Object.fromEntries(R.map(r=>[r.pg,r])); const n=p.circle.length; const passed=[]; for(let k=0;k<n;k++){ const pg=p.circle[(p.ptr+k)%n]; if(byPg[pg].R===0) return {ok:[pg], why:(passed.length?`Ponteiro passa por ${passed.join(", ")} (R = 1 → zera). `:"")+`Página ${pg} tem R = 0: sai, e a nova entra no lugar dela.`}; passed.push(pg);} const pg=p.circle[p.ptr]; return {ok:[pg], why:"Todas têm R = 1: o ponteiro dá a volta zerando e tira a página onde começou."}; }
-   if(p.alg==="NFU"){ const v=R.slice().sort((a,b)=>a.c-b.c)[0]; return {ok:[v.pg], why:`Menor contador: ${v.c} (página ${v.pg}).`}; }
-   const v=R.slice().sort((a,b)=>a.ag.localeCompare(b.ag))[0]; return {ok:[v.pg], why:`Menor contador de aging (lido como binário): ${v.ag} (página ${v.pg}). Os bits da esquerda são os tiques mais recentes.`};
- },
+ gen(){ return P3.GEN.vitima(Math.random); },
  render(p,box,done){
    const desc={NRU:"Classes por (R, M).",FIFO:"t = instante de carga.","Segunda chance":"Fila em ordem de carga (t). R = bit de referência.","Relógio":"Lista circular na ordem mostrada; o ponteiro está na posição marcada.",NFU:"Contador acumulado de referências.",Aging:"Contador de 8 bits, R entra pela esquerda."}[p.alg];
    box.append(h("p",{class:"prompt"},"Page fault com a memória cheia. Algoritmo ",h("b",{},p.alg),". Qual página sai? ",h("span",{class:"muted"},desc)));
@@ -332,7 +279,7 @@ DRILLS.vitima={name:"Quem sai?",area:"mem",xp:20,desc:"NRU, FIFO, segunda chance
    box.append(h("div",{class:"tblwrap"},tbl));
    if(p.alg==="Relógio") box.append(h("p",{class:"mono"},"Círculo: ",...p.circle.map((pg,i)=>h("span",{class:i===p.ptr?"ptr":""},(i===p.ptr?"▶":"")+pg+(i<p.circle.length-1?" → ":" ↺")))));
    const pickRow=h("div",{class:"row"},h("span",{class:"muted"},"Sai a página:"));
-   const sol=DRILLS.vitima.solve(p); let answered=false;
+   const sol=P3.victimSolve(p); let answered=false;
    for(const r of p.rows.slice().sort((a,b)=>a.pg-b.pg)){
      const b=h("button",{class:"victim-pick"},r.pg);
      b.addEventListener("click",()=>{ if(answered) return; answered=true; const ok=sol.ok.includes(r.pg); b.classList.add(ok?"right":"wrong"); pickRow.querySelectorAll(".victim-pick").forEach(x=>{ if(sol.ok.includes(+x.textContent)) x.classList.add("right"); }); showResult(box,{frac:ok?1:0,exp:sol.why},done); });
@@ -342,23 +289,6 @@ DRILLS.vitima={name:"Quem sai?",area:"mem",xp:20,desc:"NRU, FIFO, segunda chance
  }};
 
 /* ---- disco */
-function diskOrder(alg,head,dir,reqs,max){
-  const up=reqs.filter(r=>r>head).sort((a,b)=>a-b), down=reqs.filter(r=>r<head).sort((a,b)=>b-a);
-  let order, path;
-  if(alg==="FCFS"){ order=reqs.slice(); path=[head,...order]; }
-  else if(alg==="SSTF"){ order=[]; let pos=head, left=reqs.slice(); while(left.length){ left.sort((a,b)=>Math.abs(a-pos)-Math.abs(b-pos)); const n=left.shift(); order.push(n); pos=n; } path=[head,...order]; }
-  else {
-    const first = dir==="sobe"?up:down, second = dir==="sobe"?down:up;
-    const end = dir==="sobe"?max:0, otherEnd = dir==="sobe"?0:max;
-    if(alg==="LOOK"){ order=[...first,...second]; path=[head,...order]; }
-    else if(alg==="SCAN"){ order=[...first,...second]; path=[head,...first, ...(second.length?[end]:[]), ...second]; }
-    else if(alg==="C-LOOK"){ const s2=second.slice().reverse(); order=[...first,...s2]; path=[head,...first,"|",...s2]; }
-    else { const s2=second.slice().reverse(); order=[...first,...s2]; path=[head,...first,...(s2.length?[end,"|",otherEnd]:[]),...s2]; }
-  }
-  let dist=0, prev=null;
-  for(const x of path){ if(x==="|"){ prev=null; continue; } if(prev!=null) dist+=Math.abs(x-prev); prev=x; }
-  return {order,path,dist};
-}
 function diskChart(path,max,reqs,user,Wpx){
   const W=Math.round(Wpx||Math.min(640,Math.max(300,(window.innerWidth||640)-70))), M=22, top=46, RH=28;
   const pts=[]; let jumpNext=false;
@@ -392,18 +322,7 @@ function diskChart(path,max,reqs,user,Wpx){
 const DISK_ALGS=["FCFS","SSTF","SCAN","LOOK","C-SCAN","C-LOOK"];
 function diskFilter(){ const f=(S.prefs&&S.prefs.disco)||[]; return f.filter(a=>DISK_ALGS.includes(a)); }
 DRILLS.disco={name:"Braço do disco",area:"es",xp:30,desc:"FCFS, SSTF, SCAN, C-LOOK (e LOOK, C-SCAN): ligue os pontos do gráfico do braço, como na prova.",
- gen(mode){
-   const sel = mode==="filtro" ? diskFilter() : [];
-   for(;;){
-     const alg = sel.length ? pick(sel) : pick(["FCFS","FCFS","SSTF","SSTF","SSTF","SCAN","SCAN","SCAN","C-LOOK","C-LOOK","C-LOOK","LOOK","C-SCAN"]);
-     const head=rnd(30,170); const n=rnd(6,8); const set=new Set(); while(set.size<n){ const r=rnd(1,198); if(r!==head) set.add(r); }
-     const reqs=[...set]; const dir=pick(["sobe","desce"]);
-     if(alg==="SSTF"){ // evitar empates
-       let pos=head, left=reqs.slice(), tie=false; while(left.length){ left.sort((a,b)=>Math.abs(a-pos)-Math.abs(b-pos)); if(left.length>1 && Math.abs(left[0]-pos)===Math.abs(left[1]-pos)) tie=true; pos=left.shift(); } if(tie) continue; }
-     if(alg!=="FCFS"&&alg!=="SSTF"){ if(!reqs.some(r=>r>head)||!reqs.some(r=>r<head)) continue; }
-     return {alg,head,reqs,dir,max:199};
-   }
- },
+ gen(mode){ return P3.GEN.disco(Math.random, mode==="filtro" ? diskFilter() : []); },
  render(p,box,done){
    const dirTxt = (p.alg==="FCFS"||p.alg==="SSTF") ? "" : ` Sentido inicial: ${p.dir==="sobe"?"para os maiores cilindros":"para os menores cilindros"}.`;
    box.append(h("p",{class:"prompt"},`Disco com cilindros 0 a ${p.max}. Cabeça no cilindro `,h("b",{},p.head),`. Algoritmo `,h("b",{},p.alg),"."+dirTxt+" Monte o gráfico do braço: toque nos cilindros na ordem em que ele passa por eles (no gráfico ou nos botões). Cada toque liga o próximo ponto."));
@@ -435,7 +354,7 @@ DRILLS.disco={name:"Braço do disco",area:"es",xp:30,desc:"FCFS, SSTF, SCAN, C-L
    requestAnimationFrame(draw); draw();
    checkBtn(box,()=>{
      locked=true; draw(); volta.disabled=undo.disabled=clear.disabled=true;
-     const sol=diskOrder(p.alg,p.head,p.dir,p.reqs,p.max);
+     const sol=P3.diskOrder(p.alg,p.head,p.dir,p.reqs,p.max);
      const exp=sol.path.slice(1); let right=0;
      for(let i=0;i<exp.length;i++) if(tokens[i]===exp[i]) right++;
      const n=Math.max(exp.length,tokens.length); const frac=n?right/n:0;
@@ -468,7 +387,7 @@ const LV_TASKS=[
  ["Tratar o sinal da controladora no fim da transferência e acordar o driver","Interrupção"],
 ];
 DRILLS.niveis={name:"Níveis do software de E/S",area:"es",xp:15,desc:"Classifique cada tarefa no nível certo (questão da lista).",
- gen(){ return {items:shuffle(LV_TASKS).slice(0,5)}; },
+ gen(){ return P3.GEN.niveis(Math.random, LV_TASKS); },
  render(p,box,done){
    box.append(h("p",{class:"prompt"},"Em qual dos 4 níveis do software de E/S cada tarefa é realizada?"));
    const list=h("div",{}); const choices=p.items.map(()=>null); const segs=[];
@@ -482,63 +401,39 @@ DRILLS.niveis={name:"Níveis do software de E/S",area:"es",xp:15,desc:"Classifiq
 
 /* ---- posição corrente */
 DRILLS.pos={name:"Posição corrente",area:"arq",xp:15,desc:"Siga open, read, write e seek e diga onde o ponteiro termina.",
- gen(){
-   const content="AbcdefghijKLMNOPQRST"; const ops=[["open"]]; let n=rnd(3,4);
-   for(let i=0;i<n;i++){ const t=pick(["read","read","write","seek"]); if(t==="read") ops.push(["read",rnd(2,6)]); else if(t==="write") ops.push(["write",pick(["9","XY","7"])]); else ops.push(["seek",rnd(0,15)]); }
-   if(!ops.some(o=>o[0]==="read")) ops.push(["read",rnd(2,5)]);
-   return {content,ops};
- },
- run(p){ let f=p.content.split(""), pos=0, lastRead="", trace=[];
-   for(const o of p.ops){
-     if(o[0]==="open"){ pos=0; trace.push("open → posição 0"); }
-     else if(o[0]==="read"){ const s=f.slice(pos,pos+o[1]).join(""); lastRead=s; pos+=s.length; trace.push(`read ${o[1]} → buff = "${s}", posição ${pos}`); }
-     else if(o[0]==="write"){ for(let k=0;k<o[1].length;k++){ f[pos+k]=o[1][k]; } pos+=o[1].length; trace.push(`write "${o[1]}" → posição ${pos}`); }
-     else { pos=o[1]; trace.push(`seek ${o[1]} → posição ${pos}`); }
-   }
-   return {pos,lastRead,file:f.join(""),trace};
- },
+ gen(){ return P3.GEN.pos(Math.random); },
  render(p,box,done){
    const code=p.ops.map(o=> o[0]==="open"?'fd = open("arq1", ...);': o[0]==="read"?`read(fd, &buff, ${o[1]});`: o[0]==="write"?`strcpy(buff, "${o[1]}"); write(fd, &buff, ${o[1].length});`:`seek(fd, ${o[1]});`).join("\n");
    box.append(h("p",{class:"prompt"},"Conteúdo inicial de ",h("code",{},"arq1"),": ",h("code",{},p.content)," (posição 0 = 'A'). O processo executa:"));
    box.append(h("pre",{class:"mono",style:"margin:0;padding:10px;background:var(--sunken);border-radius:8px;overflow-x:auto"},code));
    const f1=field("Posição corrente final","p-pos"), f2=field("Conteúdo do buff após o último read","p-buf");
    box.append(h("div",{class:"fields"},f1.el,f2.el));
-   checkBtn(box,()=>{ const r=DRILLS.pos.run(p); const o1=+f1.input.value===r.pos, o2=norm(f2.input.value).replace(/"/g,"")===norm(r.lastRead); mark(f1.input,o1); mark(f2.input,o2);
+   checkBtn(box,()=>{ const r=P3.posRun(p); const o1=+f1.input.value===r.pos, o2=norm(f2.input.value).replace(/"/g,"")===norm(r.lastRead); mark(f1.input,o1); mark(f2.input,o2);
      return {frac:([o1,o2].filter(Boolean).length)/2, exp:r.trace.join("<br>")+`<br>Arquivo final: <code>${r.file}</code>. Cada read e write avança a posição do número de bytes lidos ou escritos; o seek apenas reposiciona.`}; },done);
  }};
 
 /* ---- cadeia na tabela de blocos */
 DRILLS.fat={name:"Tabela geral de blocos",area:"arq",xp:15,desc:"Lista encadeada com tabela (FAT): siga a cadeia de um arquivo.",
- gen(){
-   const blocks=shuffle([...Array(16).keys()].slice(2)); const la=rnd(3,5), lb=rnd(2,4);
-   const A=blocks.slice(0,la), B=blocks.slice(la,la+lb); const next={};
-   [A,B].forEach(ch=>ch.forEach((b,i)=>next[b]= i<ch.length-1? ch[i+1] : -1));
-   const ask=pick(["arq1","arq2"]);
-   return {A,B,next,ask};
- },
+ gen(){ return P3.GEN.fat(Math.random); },
  render(p,box,done){
    box.append(h("p",{class:"prompt"},"Diretório: ",h("code",{},"arq1"),` começa no bloco ${p.A[0]}; `,h("code",{},"arq2"),` começa no bloco ${p.B[0]}. Na tabela, −1 marca o fim. Quais blocos formam `,h("b",{},p.ask),", em ordem?"));
    const keys=Object.keys(p.next).map(Number).sort((a,b)=>a-b);
    box.append(h("div",{class:"tblwrap"},h("table",{class:"t"},h("tr",{},h("th",{},"Bloco"),...keys.map(k=>h("th",{},k))),h("tr",{},h("th",{},"Próximo"),...keys.map(k=>h("td",{},p.next[k]))))));
    const f=field("Blocos separados por vírgula","f-ch"); box.append(f.el);
-   checkBtn(box,()=>{ const ch=p.ask==="arq1"?p.A:p.B; const got=f.input.value.split(/[^0-9]+/).filter(Boolean).map(Number); const ok=got.join(",")===ch.join(","); mark(f.input,ok);
+   checkBtn(box,()=>{ const ch=P3.fatChain(p); const got=f.input.value.split(/[^0-9]+/).filter(Boolean).map(Number); const ok=got.join(",")===ch.join(","); mark(f.input,ok);
      return {frac:ok?1:0, exp:`${p.ask}: <b>${ch.join(" → ")}</b> → fim. A entrada do diretório guarda só o primeiro bloco; o resto vem da tabela, que fica toda em memória (por isso o acesso aleatório não precisa ler os blocos anteriores no disco).`}; },done);
  }};
 
 /* ---- i-nodo */
 DRILLS.inode={name:"Bloco via i-nodo",area:"arq",xp:20,desc:"Byte do arquivo → bloco de disco, com diretos e indireto simples.",
- gen(){
-   const used=shuffle([...Array(90).keys()].map(x=>x+10)); const direct=used.slice(0,10); const ind=used[10]; const indList=used.slice(11,17);
-   const L=pick([rnd(0,9),rnd(0,9),rnd(10,15)]); const off=L*1024+rnd(0,1023);
-   return {direct,ind,indList,L,off};
- },
+ gen(){ return P3.GEN.inode(Math.random); },
  render(p,box,done){
    box.append(h("p",{class:"prompt"},"Blocos de 1 KB (1024 bytes). O i-nodo tem 10 endereços diretos e um indireto simples. Em qual bloco do disco está o byte ",h("b",{},p.off)," do arquivo?"));
    box.append(h("div",{class:"tblwrap"},h("table",{class:"t"},h("tr",{},h("th",{},"i-nodo"),...p.direct.map((_,i)=>h("th",{},"d"+i)),h("th",{},"ind. simples")),h("tr",{},h("td",{},"blocos"),...p.direct.map(b=>h("td",{},b)),h("td",{},p.ind)))));
    box.append(h("p",{class:"mono muted"},`Bloco ${p.ind} (indireto) contém: ${p.indList.join(", ")}, …`));
    const fL=field("Bloco lógico do arquivo (byte ÷ 1024)","i-l"), fB=field("Bloco do disco","i-b");
    box.append(h("div",{class:"fields"},fL.el,fB.el));
-   checkBtn(box,()=>{ const disk = p.L<10? p.direct[p.L] : p.indList[p.L-10]; const o1=+fL.input.value===p.L, o2=+fB.input.value===disk; mark(fL.input,o1); mark(fB.input,o2);
+   checkBtn(box,()=>{ const {disk} = P3.inodeBlock(p); const o1=+fL.input.value===p.L, o2=+fB.input.value===disk; mark(fL.input,o1); mark(fB.input,o2);
      const exp = `${p.off} ÷ 1024 = bloco lógico <b>${p.L}</b>. ` + (p.L<10 ? `É um dos 10 diretos: posição d${p.L} do i-nodo → bloco <b>${disk}</b>.` : `Passou dos 10 diretos: entrada ${p.L-10} do bloco indireto ${p.ind} → bloco <b>${disk}</b>. Esse acesso custa uma leitura a mais (o bloco indireto).`);
      return {frac:([o1,o2].filter(Boolean).length)/2, exp}; },done);
  }};
@@ -560,7 +455,7 @@ const TBL=(head,rows)=>h("div",{class:"tblwrap"},h("table",{class:"t"},h("tr",{}
 const SUB=(t)=>h("h3",{class:"lsub"},t);
 const NOTE=(html)=>h("div",{class:"lnote",html});
 function substLessonTable(refs,nf,alg){
-  const key=alg==="Ótimo"?"OPT":alg; const st=simulate(refs,nf,key);
+  const key=alg==="Ótimo"?"OPT":alg; const st=P3.simulate(refs,nf,key);
   const rows=[h("tr",{},h("th",{},"ref"),...st.map(s=>h("th",{},s.p))),h("tr",{},h("th",{},"falta"),...st.map(s=>h("td",{class:s.fault?"f":""},s.fault?"P":"—")))];
   if(alg==="Ótimo") rows.push(h("tr",{},h("th",{},""),...st.map(s=>h("td",{},s.fault?"("+s.mem.slice().sort((a,b)=>a-b).join(",")+")":""))));
   else for(let r=0;r<nf;r++) rows.push(h("tr",{},h("th",{},""),...st.map(s=>{ if(alg==="FIFO"&&!s.fault) return h("td",{},""); return h("td",{},s.mem.slice().reverse()[r]??""); })));
@@ -613,7 +508,7 @@ const LESSONS={
  ]},
  disco:{t:"Escalonamento do braço e o gráfico da prova", body:()=>{
    const q=[98,183,37,122,14,124,65,67];
-   const charts=["FCFS","SSTF","SCAN","LOOK","C-SCAN","C-LOOK"].map(a=>{ const s=diskOrder(a,53,"sobe",q,199); return h("div",{class:"stack",style:"gap:4px"},h("p",{class:"eyebrow",style:"margin:0"},`${a} · ${s.dist} cilindros`+(a.startsWith("C-")?" (sem a volta)":"")),h("p",{class:"mono",style:"margin:0;font-size:.85rem"},s.path.map(x=>x==="|"?"(volta)":x).join(" → ")),diskChart(s.path,199,q,null)); });
+   const charts=["FCFS","SSTF","SCAN","LOOK","C-SCAN","C-LOOK"].map(a=>{ const s=P3.diskOrder(a,53,"sobe",q,199); return h("div",{class:"stack",style:"gap:4px"},h("p",{class:"eyebrow",style:"margin:0"},`${a} · ${s.dist} cilindros`+(a.startsWith("C-")?" (sem a volta)":"")),h("p",{class:"mono",style:"margin:0;font-size:.85rem"},s.path.map(x=>x==="|"?"(volta)":x).join(" → ")),diskChart(s.path,199,q,null)); });
    return [
    P_("O tempo de acesso ao disco = <b>seek</b> (mover o braço até o cilindro) + <b>latência</b> (esperar o setor girar até a cabeça) + <b>transferência</b>. O seek domina, então o SO escolhe a <b>ordem</b> de atendimento dos pedidos para andar menos."),
    TBL(["Algoritmo","Regra","Observação"],[["<b>FCFS</b>","ordem de chegada","justo, pode andar muito"],["<b>SSTF</b>","sempre o pedido mais <b>próximo</b> da cabeça, ignorando o sentido","pode causar <b>starvation</b> nos extremos"],["<b>SCAN</b>","atende no sentido dado até o <b>fim do disco</b>, depois inverte","sem starvation"],["<b>LOOK</b>","igual ao SCAN, mas inverte no <b>último pedido</b>","o \"elevador\" do livro"],["<b>C-SCAN</b>","atende num sentido até o fim, volta à outra ponta sem atender e continua no mesmo sentido","tempo de resposta mais uniforme"],["<b>C-LOOK</b>","atende num sentido até o último pedido, salta para o pedido da outra ponta e continua","idem, sem ir às bordas"]]),

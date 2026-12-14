@@ -1,0 +1,237 @@
+"use strict";
+/* Funções puras da Campanha P3: cálculos, gabaritos e geradores de exercício.
+   Nada aqui toca o DOM. Os geradores recebem `rand` (função que devolve [0,1)),
+   o que permite sorteio reproduzível nos testes. No navegador tudo fica em
+   window.P3; no Node, em module.exports. */
+(function(){
+
+/* ============================================================ sorteio */
+// mulberry32: gerador de 32 bits, pequeno e suficiente para sortear exercícios.
+function makeRng(seed){
+  let a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rndWith = rand => (a,b) => a + Math.floor(rand()*(b-a+1));
+const pickWith = rand => arr => arr[Math.floor(rand()*arr.length)];
+const shuffleWith = rand => arr => { const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+
+/* ============================================================ leitura de números */
+const BIN_UNIT = {k:1, m:2, g:3, t:4};
+/* Lê um número digitado pelo aluno. Aceita:
+   - inteiros e decimais ("7", "1.5", "1,5"); ponto seguido de exatamente 3 dígitos
+     é separador de milhar ("1.024" → 1024, "1.024,5" → 1024.5);
+   - potência de 2 ("2^22");
+   - unidades binárias, que valem 1024^n ("1K", "1 KB", "4 MB", "2 GB", "1 KiB");
+   - bytes ("1024 bytes", "1024b");
+   - unidades de tempo, devolvidas sem conversão ("20 ms", "1 µs", "3 s").
+   Retorna NaN quando não reconhece. */
+function parseNum(s){
+  if(s==null) return NaN;
+  s = String(s).trim().toLowerCase().replace(/\s+/g,"");
+  s = s.replace(/bytes?$/,"");
+  let mult = 1, m;
+  if((m = s.match(/^(.*?)(ms|µs|μs|us|ns|s)$/)) && m[1]!=="") s = m[1];      // tempo: só o número
+  else {
+    s = s.replace(/b$/,"");
+    if((m = s.match(/^(.*?)([kmgt])i?$/))){ s = m[1]; mult = 1024 ** BIN_UNIT[m[2]]; }
+  }
+  if(s==="") return NaN;
+  if((m = s.match(/^2\^(\d+)$/))) return 2 ** +m[1] * mult;
+  if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g,"");          // ponto de milhar
+  s = s.replace(",",".");
+  const v = Number(s);
+  return v * mult;
+}
+
+/* ============================================================ soluções */
+/* ---- tradução de endereço */
+function translate({ps,table,va}){
+  const page=Math.floor(va/ps), off=va%ps, frame=table[page];
+  return {page, off, pa: frame==null ? null : frame*ps+off};
+}
+
+/* ---- tabela de 2 níveis: campos p1 | p2 | d com a, b e d bits */
+function multi({a,b,d}){
+  return {X:2**a, Y:2**b, pageSize:2**d, nExp:a+b};
+}
+
+/* ---- substituição de páginas. alg: "FIFO" | "LRU" | "OPT" */
+function simulate(refs,nf,alg){
+  const steps=[]; let mem=[]; // FIFO: ordem de chegada; LRU: ordem de uso; OPT: slots
+  for(let i=0;i<refs.length;i++){
+    const p=refs[i]; let fault=false, victim=null;
+    if(mem.includes(p)){
+      if(alg==="LRU"){ mem=mem.filter(x=>x!==p); mem.push(p); }
+    } else {
+      fault=true;
+      if(mem.length<nf){ mem.push(p); }
+      else if(alg==="FIFO"||alg==="LRU"){ victim=mem.shift(); mem.push(p); }
+      else { // ótimo
+        let best=-1, idx=0;
+        mem.forEach((q,j)=>{ let nx=refs.indexOf(q,i+1); if(nx<0) nx=Infinity; if(nx>best){best=nx; idx=j;} });
+        victim=mem[idx]; mem[idx]=p;
+      }
+    }
+    steps.push({p,fault,victim,mem:mem.slice()});
+  }
+  return steps;
+}
+
+/* ---- escolha da vítima. Os textos de `why` contêm HTML. */
+function victimSolve(p){
+  const R=p.rows;
+  if(p.alg==="NRU"){ const cls=r=>2*r.R+r.M; const m=Math.min(...R.map(cls)); return {ok:R.filter(r=>cls(r)===m).map(r=>r.pg), why:`Menor classe não vazia: ${m} (R=${m>>1}, M=${m&1}). Qualquer página dessa classe pode sair (escolha aleatória).`}; }
+  if(p.alg==="FIFO"){ const v=R.slice().sort((a,b)=>a.t-b.t)[0]; return {ok:[v.pg], why:`A página ${v.pg} foi carregada primeiro (t = ${v.t}). O FIFO ignora R e M.`}; }
+  if(p.alg==="Segunda chance"){ const q=R.slice().sort((a,b)=>a.t-b.t); const passed=[]; for(const r of q){ if(r.R===0) return {ok:[r.pg], why:(passed.length?`${passed.join(", ")} têm R = 1: zera R e vai para o fim da fila. `:"")+`A página ${r.pg} é a mais antiga com R = 0.`}; passed.push(r.pg);} return {ok:[q[0].pg], why:"Todas têm R = 1: o algoritmo zera tudo, dá a volta e tira a mais antiga (vira FIFO)."}; }
+  if(p.alg==="Relógio"){ const byPg=Object.fromEntries(R.map(r=>[r.pg,r])); const n=p.circle.length; const passed=[]; for(let k=0;k<n;k++){ const pg=p.circle[(p.ptr+k)%n]; if(byPg[pg].R===0) return {ok:[pg], why:(passed.length?`Ponteiro passa por ${passed.join(", ")} (R = 1 → zera). `:"")+`Página ${pg} tem R = 0: sai, e a nova entra no lugar dela.`}; passed.push(pg);} const pg=p.circle[p.ptr]; return {ok:[pg], why:"Todas têm R = 1: o ponteiro dá a volta zerando e tira a página onde começou."}; }
+  if(p.alg==="NFU"){ const v=R.slice().sort((a,b)=>a.c-b.c)[0]; return {ok:[v.pg], why:`Menor contador: ${v.c} (página ${v.pg}).`}; }
+  const v=R.slice().sort((a,b)=>a.ag.localeCompare(b.ag))[0]; return {ok:[v.pg], why:`Menor contador de aging (lido como binário): ${v.ag} (página ${v.pg}). Os bits da esquerda são os tiques mais recentes.`};
+}
+
+/* ---- braço do disco. path tem "|" onde há volta sem atender (não conta na distância).
+   Pedido no cilindro da cabeça é atendido primeiro, com distância 0 (FCFS mantém a fila). */
+function diskOrder(alg,head,dir,reqs,max){
+  const up=reqs.filter(r=>r>head).sort((a,b)=>a-b), down=reqs.filter(r=>r<head).sort((a,b)=>b-a);
+  const here=reqs.filter(r=>r===head);
+  let order, path;
+  if(alg==="FCFS"){ order=reqs.slice(); path=[head,...order]; }
+  else if(alg==="SSTF"){ order=[]; let pos=head, left=reqs.slice(); while(left.length){ left.sort((a,b)=>Math.abs(a-pos)-Math.abs(b-pos)); const n=left.shift(); order.push(n); pos=n; } path=[head,...order]; }
+  else {
+    const first = [...here, ...(dir==="sobe"?up:down)], second = dir==="sobe"?down:up;
+    const end = dir==="sobe"?max:0, otherEnd = dir==="sobe"?0:max;
+    if(alg==="LOOK"){ order=[...first,...second]; path=[head,...order]; }
+    else if(alg==="SCAN"){ order=[...first,...second]; path=[head,...first, ...(second.length?[end]:[]), ...second]; }
+    else if(alg==="C-LOOK"){ const s2=second.slice().reverse(); order=[...first,...s2]; path=[head,...first,"|",...s2]; }
+    else { const s2=second.slice().reverse(); order=[...first,...s2]; path=[head,...first,...(s2.length?[end,"|",otherEnd]:[]),...s2]; }
+  }
+  let dist=0, prev=null;
+  for(const x of path){ if(x==="|"){ prev=null; continue; } if(prev!=null) dist+=Math.abs(x-prev); prev=x; }
+  return {order,path,dist};
+}
+
+/* ---- posição corrente */
+function posRun(p){ let f=p.content.split(""), pos=0, lastRead="", trace=[];
+  for(const o of p.ops){
+    if(o[0]==="open"){ pos=0; trace.push("open → posição 0"); }
+    else if(o[0]==="read"){ const s=f.slice(pos,pos+o[1]).join(""); lastRead=s; pos+=s.length; trace.push(`read ${o[1]} → buff = "${s}", posição ${pos}`); }
+    else if(o[0]==="write"){ for(let k=0;k<o[1].length;k++){ f[pos+k]=o[1][k]; } pos+=o[1].length; trace.push(`write "${o[1]}" → posição ${pos}`); }
+    else { pos=o[1]; trace.push(`seek ${o[1]} → posição ${pos}`); }
+  }
+  return {pos,lastRead,file:f.join(""),trace};
+}
+
+/* ---- cadeia na tabela geral de blocos: segue `next` a partir do bloco inicial até −1 */
+function fatChain(p){
+  const start=(p.ask==="arq1"?p.A:p.B)[0], chain=[], limit=Object.keys(p.next).length;
+  for(let b=start; b!=null && b!==-1 && chain.length<=limit; b=p.next[b]) chain.push(b);
+  return chain;
+}
+
+/* ---- i-nodo com 10 diretos e indireto simples, blocos de 1 KB */
+function inodeBlock(p){
+  const L=Math.floor(p.off/1024);
+  return {L, disk: L<10 ? p.direct[L] : p.indList[L-10]};
+}
+
+/* ============================================================ geradores
+   Cada um é (rand, ...args) → p, no formato que o render do treino espera. */
+const GEN={};
+
+GEN.trad=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand), shuffle=shuffleWith(rand);
+  const ps=pick([1024,2048,4096]); const frames=shuffle([...Array(16).keys()]);
+  const table=[]; const absent=new Set(shuffle([0,1,2,3,4,5]).slice(0,rnd(1,2)));
+  for(let i=0;i<6;i++) table.push(absent.has(i)?null:frames[i]);
+  const page = rand()<0.22 ? [...absent][0] : pick([0,1,2,3,4,5].filter(i=>!absent.has(i)));
+  const off=rnd(1,ps-1); const va=page*ps+off;
+  return {ps,table,page,off,va,pa: translate({ps,table,va}).pa};
+};
+
+GEN.multi=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand);
+  const d=pick([10,11,12,13]); const a=rnd(6,10); const b=32-a-d; return {a,b,d};
+};
+
+GEN.subst=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand), shuffle=shuffleWith(rand);
+  const nf=pick([3,3,4]); const alg=pick(["FIFO","FIFO","LRU","LRU","Ótimo"]);
+  const n=rnd(10,12); const pages=shuffle([0,1,2,3,4,5,6,7]).slice(0,nf+2); const refs=[];
+  for(let i=0;i<n;i++){ refs.push(i>0 && rand()<0.35 ? pick(refs.slice(-3)) : pick(pages)); }
+  return {nf,alg,refs};
+};
+
+GEN.vitima=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand), shuffle=shuffleWith(rand);
+  const alg=pick(["NRU","FIFO","Segunda chance","Relógio","NFU","Aging"]);
+  const pages=shuffle([...Array(30).keys()]).slice(0,5);
+  const load=shuffle([1,2,3,4,5]).map(x=>x*5+rnd(0,3));
+  const rows=pages.map((pg,i)=>({pg,fr:i,R:rnd(0,1),M:rnd(0,1),t:load[i]}));
+  // garantir pelo menos um R=0 na maioria das vezes, e unicidade onde importa
+  if(rand()<0.85 && rows.every(r=>r.R)) rows[rnd(0,4)].R=0;
+  const cnts=shuffle([3,12,47,150,980,2310,64,7,511,88]).slice(0,5); rows.forEach((r,i)=>r.c=cnts[i]);
+  const ages=shuffle(["00010000","10000000","01100000","00100110","11000001","00000101","01010101","10110000"]).slice(0,5); rows.forEach((r,i)=>r.ag=ages[i]);
+  const ptr=rnd(0,4); const circle=shuffle(rows.map(r=>r.pg));
+  return {alg,rows,ptr,circle};
+};
+
+// sel: algoritmos escolhidos no filtro do treino; vazio = sorteio com os pesos padrão.
+GEN.disco=function(rand,sel){
+  const rnd=rndWith(rand), pick=pickWith(rand);
+  sel = sel || [];
+  for(;;){
+    const alg = sel.length ? pick(sel) : pick(["FCFS","FCFS","SSTF","SSTF","SSTF","SCAN","SCAN","SCAN","C-LOOK","C-LOOK","C-LOOK","LOOK","C-SCAN"]);
+    const head=rnd(30,170); const n=rnd(6,8); const set=new Set(); while(set.size<n){ const r=rnd(1,198); if(r!==head) set.add(r); }
+    const reqs=[...set]; const dir=pick(["sobe","desce"]);
+    if(alg==="SSTF"){ // evitar empates
+      let pos=head, left=reqs.slice(), tie=false; while(left.length){ left.sort((a,b)=>Math.abs(a-pos)-Math.abs(b-pos)); if(left.length>1 && Math.abs(left[0]-pos)===Math.abs(left[1]-pos)) tie=true; pos=left.shift(); } if(tie) continue; }
+    if(alg!=="FCFS"&&alg!=="SSTF"){ if(!reqs.some(r=>r>head)||!reqs.some(r=>r<head)) continue; }
+    return {alg,head,reqs,dir,max:199};
+  }
+};
+
+GEN.pos=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand);
+  const content="AbcdefghijKLMNOPQRST"; const ops=[["open"]]; let n=rnd(3,4);
+  for(let i=0;i<n;i++){ const t=pick(["read","read","write","seek"]); if(t==="read") ops.push(["read",rnd(2,6)]); else if(t==="write") ops.push(["write",pick(["9","XY","7"])]); else ops.push(["seek",rnd(0,15)]); }
+  if(!ops.some(o=>o[0]==="read")) ops.push(["read",rnd(2,5)]);
+  return {content,ops};
+};
+
+GEN.fat=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand), shuffle=shuffleWith(rand);
+  const blocks=shuffle([...Array(16).keys()].slice(2)); const la=rnd(3,5), lb=rnd(2,4);
+  const A=blocks.slice(0,la), B=blocks.slice(la,la+lb); const next={};
+  [A,B].forEach(ch=>ch.forEach((b,i)=>next[b]= i<ch.length-1? ch[i+1] : -1));
+  const ask=pick(["arq1","arq2"]);
+  return {A,B,next,ask};
+};
+
+GEN.inode=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand), shuffle=shuffleWith(rand);
+  const used=shuffle([...Array(90).keys()].map(x=>x+10)); const direct=used.slice(0,10); const ind=used[10]; const indList=used.slice(11,17);
+  const L=pick([rnd(0,9),rnd(0,9),rnd(10,15)]); const off=L*1024+rnd(0,1023);
+  return {direct,ind,indList,L,off};
+};
+
+// tasks: pares [tarefa, nível]. Sem argumento, usa P3.LV_TASKS (quando o conteúdo já foi carregado).
+GEN.niveis=function(rand,tasks){
+  tasks = tasks || (globalThis.P3 && globalThis.P3.LV_TASKS);
+  return {items:shuffleWith(rand)(tasks).slice(0,5)};
+};
+
+/* ============================================================ export */
+const API={
+  makeRng, rndWith, pickWith, shuffleWith,
+  parseNum,
+  translate, multi, simulate, victimSolve, diskOrder, posRun, fatChain, inodeBlock,
+  GEN,
+};
+(typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);
+if(typeof module!=="undefined") module.exports=API;
+})();

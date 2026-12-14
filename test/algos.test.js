@@ -137,6 +137,7 @@ const solves = {
   niveis: p => { assert.equal(p.items.length,5); assert.ok(p.items.every(it=>LV_FIXTURE.includes(it))); },
   livres: p => { const r=P3.freeSpace(p); assert.ok(Number.isInteger(r.total)&&Number.isInteger(r.perBlock)&&r.perBlock>0); assert.ok(Number.isInteger(p.free)&&p.free>=1&&p.free<=r.total); },
   inodemax: p => { const r=P3.inodeMax(p); assert.ok(Number.isInteger(r.kb)); assert.ok(Number.isInteger(r.blocks)); },
+  clock: p => { assert.ok(p.kind==='quantum'||p.kind==='registro'); assert.ok(['disparo único','onda quadrada'].includes(p.mode)); },
   seek: p => { const s=P3.seekTime(p); assert.ok(Number.isInteger(s.ms)); assert.ok(s.path.length>p.reqs.length); },
 };
 test("geradores sempre têm solução", () => {
@@ -228,4 +229,24 @@ test("GEN.livres: parâmetros no conjunto e free inteiro entre 1 e total", () =>
     assert.ok([2**30,16*2**30,256*2**30,2**40].includes(p.diskBytes)&&[512,1024,4096].includes(p.block)&&p.addr===4);
     assert.ok(Number.isInteger(r.total)&&Number.isInteger(p.free)&&p.free>=1&&p.free<=r.total);
   }
+});
+
+test("clockQuantum e clockRegister: exemplos", () => {
+  const q=P3.clockQuantum({mhz:500,osc:500});
+  assert.equal(q.us,1); assert.equal(q.ns,1000); assert.equal(q.ms,0.001);
+  assert.equal(P3.clockRegister({mhz:100,quantumUs:20000}),2000000);
+});
+test("GEN.clock: resposta inteira ≥ 1 na unidade pedida", () => {
+  const rand=P3.makeRng(11), kinds=new Set(), units=new Set();
+  for (let i=0;i<500;i++) {
+    const p=P3.GEN.clock(rand); kinds.add(p.kind);
+    assert.ok([1,2,50,100,500,1000].includes(p.mhz)); assert.ok(["disparo único","onda quadrada"].includes(p.mode));
+    if (p.kind==="quantum") {
+      units.add(p.unit); const v=P3.clockQuantum(p)[{"ns":"ns","µs":"us","ms":"ms"}[p.unit]];
+      assert.ok(Number.isInteger(v)&&v>=1,JSON.stringify(p));
+    } else {
+      assert.ok(Number.isInteger(p.quantumUs)&&p.quantumUs>=1); const r=P3.clockRegister(p); assert.ok(Number.isInteger(r)&&r>=1);
+    }
+  }
+  assert.equal(kinds.size,2); assert.equal(units.size,3);
 });

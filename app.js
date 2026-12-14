@@ -309,6 +309,42 @@ DRILLS.niveis={name:"Níveis do software de E/S",area:"es",xp:15,desc:"Classifiq
    },done);
  }};
 
+/* ---- clock e quantum */
+DRILLS.clock={name:"Clock e quantum",area:"es",xp:15,desc:"Do período do oscilador ao quantum, ou do quantum ao valor do registrador, e o que cada modo do clock faz.",
+ gen(){ return P3.GEN.clock(Math.random); },
+ render(p,box,done){
+   const fmt=x=>x.toLocaleString("pt-BR");
+   const qLabel=u=>u>=1000&&u%1000===0?`${fmt(u/1000)} ms`:`${fmt(u)} µs`;
+   let ask, field1, expected, exp;
+   if(p.kind==="quantum"){
+     const q=P3.clockQuantum(p), key={"ns":"ns","µs":"us","ms":"ms"}[p.unit]; expected=q[key];
+     ask=`Um clock de ${fmt(p.mhz)} MHz conta ${fmt(p.osc)} oscilações até disparar. Qual o quantum, em ${p.unit}?`;
+     field1=field(`Quantum (${p.unit})`,"ck-v");
+     const unitTxt={"ns":`${fmt(q.ns)} ns`,"µs":`${fmt(q.us)} µs`,"ms":`${fmt(q.ms)} ms`}[p.unit];
+     exp=`Período = 1 ÷ ${fmt(p.mhz)} MHz = <b>${fmt(1000/p.mhz)} ns</b> (${fmt(1/p.mhz)} µs).<br>Quantum = oscilações × período = <span class="mono">${fmt(p.osc)} × ${fmt(1000/p.mhz)} ns ${p.unit==="ns"?"":" = "+fmt(q.ns)+" ns"} = <b>${unitTxt}</b></span>.`;
+   } else {
+     expected=P3.clockRegister(p);
+     ask=`Um clock de ${fmt(p.mhz)} MHz deve disparar a cada quantum de ${qLabel(p.quantumUs)}. Qual valor o registrador precisa guardar, em oscilações?`;
+     field1=field("Valor do registrador (oscilações)","ck-v");
+     exp=`Em ${fmt(p.mhz)} MHz há ${fmt(p.mhz)} oscilações por µs.<br>Registrador = quantum × frequência = <span class="mono">${fmt(p.quantumUs)} µs × ${fmt(p.mhz)} = <b>${fmt(expected)}</b></span> oscilações.`;
+   }
+   box.append(h("p",{class:"prompt"},ask));
+   box.append(h("div",{class:"fields"},field1.el));
+   const MODES={"disparo único":"o software recarrega o contador a cada quantum","onda quadrada":"o registrador é copiado automaticamente para o contador"};
+   box.append(h("p",{class:"prompt"},"No modo ",h("b",{},p.mode),", qual descrição confere?"));
+   let sel=null; const pickRow=h("div",{class:"row"});
+   const btns=Object.entries(MODES).map(([k,t])=>{ const b=h("button",{class:"victim-pick","aria-pressed":"false"},t);
+     b.addEventListener("click",()=>{ sel=k; btns.forEach(x=>x.b.setAttribute("aria-pressed",String(x.k===k))); });
+     pickRow.append(b); return {k,b}; });
+   box.append(pickRow);
+   checkBtn(box,()=>{
+     const o1=P3.parseNum(field1.input.value)===expected, o2=sel===p.mode; mark(field1.input,o1);
+     btns.forEach(x=>{ x.b.disabled=true; if(x.k===p.mode) x.b.classList.add("right"); else if(x.k===sel) x.b.classList.add("wrong"); });
+     const modeTxt=`<br>No modo <b>${p.mode}</b>, ${MODES[p.mode]}.`+(p.mode==="disparo único"?" Depois de cada interrupção o clock para até o software reiniciar a contagem.":" O clock gera interrupções periódicas sem intervenção do software.");
+     return {frac:[o1,o2].filter(Boolean).length/2, exp:exp+modeTxt};
+   },done);
+ }};
+
 /* ---- posição corrente */
 DRILLS.pos={name:"Posição corrente",area:"arq",xp:15,desc:"Siga open, read, write e seek e diga onde o ponteiro termina.",
  gen(){ return P3.GEN.pos(Math.random); },

@@ -15,12 +15,16 @@ test("SW: todo item de ASSETS existe no disco",()=>{
   for(const a of ASSETS){ if(a==="./") continue; assert.ok(fs.existsSync(path.join(ROOT,a)),a+" nao existe"); }
 });
 
-test("SW: arquivos servidos estao em ASSETS",()=>{
+test("SW: todo arquivo servido esta em ASSETS",()=>{
   const set=new Set(ASSETS);
+  const skipRoot=/^(README\.md|LICENSE.*|sw\.js)$/, skipDirs=new Set(["test","docs","scripts"]);
   const want=[];
-  for(const d of ["fonts","icons"]) for(const f of fs.readdirSync(path.join(ROOT,d))) want.push(d+"/"+f);
-  for(const f of fs.readdirSync(ROOT)) if(/\.(js|css)$/.test(f)&&f!=="sw.js") want.push(f);
-  for(const f of ["index.html","manifest.webmanifest"]) want.push(f);
+  for(const e of fs.readdirSync(ROOT,{withFileTypes:true})){
+    if(e.name.startsWith(".")||skipRoot.test(e.name)||skipDirs.has(e.name)) continue;
+    if(e.isDirectory()){ for(const f of fs.readdirSync(path.join(ROOT,e.name))) want.push(e.name+"/"+f); }
+    else want.push(e.name);
+  }
+  assert.ok(want.length>10);
   for(const w of want) assert.ok(set.has(w),w+" falta em ASSETS");
   assert.ok(set.has("./"));
 });

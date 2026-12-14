@@ -17,11 +17,17 @@ Os treinos começam com uma aula curta, com a teoria, o passo a passo e um exemp
 - braço do disco, em que você monta o gráfico ponto a ponto (FCFS, SSTF, SCAN, LOOK, C-SCAN e C-LOOK, com filtro por algoritmo);
 - níveis do software de E/S;
 - posição corrente, tabela de blocos e bloco via i-nodo;
+- tempo de seek, com a retração em ms;
+- tamanho máximo de arquivo com i-nodo;
+- mapa de bits contra lista de livres;
+- clock e quantum;
 - perguntas de conceito por tema.
 
 Também tem 30 cartas de revisão com repetição espaçada e um simulado de 9 questões com nota de 0 a 10. As conquistas e as estatísticas por treino mostram em que parte você ainda erra mais.
 
-O progresso fica só no navegador de quem está usando (localStorage). Trocar de navegador ou limpar os dados do site apaga tudo.
+O progresso fica só no navegador de quem está usando (localStorage). Trocar de navegador ou limpar os dados do site apaga tudo. Para levar o progresso a outro aparelho, use Exportar progresso, que baixa um arquivo, e Importar progresso no outro navegador. A importação substitui o progresso que já estava lá.
+
+Dá para instalar o site no celular pelo menu do navegador ("Adicionar à tela inicial" ou "Instalar app"). Depois da primeira visita ele abre também sem internet. Quando sai uma versão nova, o site mostra o aviso "Atualizar".
 
 ## Como usar
 
@@ -40,6 +46,24 @@ const DEFAULT_EXAM_DATE = "";   // ex.: "2027-05-14"
 1. Em Settings > Pages, escolha "Deploy from a branch".
 2. Selecione a branch `main` e a pasta `/ (root)` e salve.
 3. Em mais ou menos um minuto o site fica em `https://<usuário>.github.io/<repositório>/`.
+
+## Achou um erro?
+
+Cada exercício, aula e carta tem um link "Reportar erro". Ele abre uma issue em https://github.com/guilhermerm99/campanha-p3-so/issues com o exercício e os parâmetros já preenchidos, o que permite reproduzir o caso.
+
+## Para quem for editar
+
+- `index.html` e `styles.css`: a página e o visual;
+- `algos.js`: os cálculos e geradores de exercício, sem acesso à página;
+- `content.js` e `lessons.js`: perguntas, cartas e aulas;
+- `app.js` e `sw.js`: a interface e o service worker;
+- `test/` e `scripts/`: os testes e o script que atualiza o cache.
+
+Para rodar os testes, use `node --test test/*.test.js`. Depois de mudar qualquer arquivo servido pelo site, rode `node scripts/bump-sw.js`, senão o service worker continua entregando a versão antiga.
+
+## Licenças
+
+O código está sob a licença MIT (`LICENSE`). O texto original do site, ou seja, as explicações, as perguntas e as cartas, está sob CC BY 4.0 (`LICENSE-CONTENT`). Os exemplos e exercícios tirados dos slides e das listas da disciplina pertencem à professora e ficam fora dessa licença. As fontes mantêm a SIL Open Font License.
 
 ## Aviso
 

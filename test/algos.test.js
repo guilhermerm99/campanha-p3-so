@@ -250,3 +250,34 @@ test("GEN.clock: resposta inteira ≥ 1 na unidade pedida", () => {
   }
   assert.equal(kinds.size,2); assert.equal(units.size,3);
 });
+
+/* ---- reportar erro e link de reprodução */
+test("encodeParams/decodeParams fazem a volta completa", () => {
+  const o={a:"ação",n:[1,2],z:{k:"é"}};
+  const s=P3.encodeParams(o);
+  assert.match(s,/^[A-Za-z0-9_-]*$/);
+  assert.deepEqual(P3.decodeParams(s),o);
+});
+test("decodeParams devolve null para lixo", () => {
+  assert.equal(P3.decodeParams("%%%"),null);
+  assert.equal(P3.decodeParams(btoa("x")),null);
+  assert.equal(P3.decodeParams(P3.encodeParams([1,2])),null);
+  assert.equal(P3.decodeParams(P3.encodeParams(5)),null);
+  assert.equal(P3.decodeParams(""),null);
+  assert.equal(P3.decodeParams(null),null);
+});
+test("issueUrl usa o template e respeita o limite", () => {
+  const base="https://github.com/guilhermerm99/campanha-p3-so/issues/new";
+  const u=P3.issueUrl({where:"Tradução de endereço",params:{a:1},answer:"3",expected:"4",link:"https://x.io/#treino-trad?p=abc"});
+  assert.ok(u.startsWith(base+"?"));
+  assert.ok(u.includes("template=erro-no-conteudo.yml"));
+  const q=new URL(u).searchParams;
+  assert.equal(q.get("title"),"Erro em Tradução de endereço");
+  assert.equal(q.get("onde"),"Tradução de endereço");
+  assert.ok(q.get("detalhes").includes("#treino-trad?p=abc"));
+  const big=P3.issueUrl({where:"X",params:"y".repeat(20000),answer:"a",expected:"b"});
+  assert.ok(big.length<=7000);
+  assert.ok(decodeURIComponent(big).includes("(cortado)"));
+  const big2=P3.issueUrl({where:"X",params:{v:"é".repeat(20000)},answer:"a".repeat(9000),expected:"b"});
+  assert.ok(big2.length<=7000);
+});

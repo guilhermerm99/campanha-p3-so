@@ -436,6 +436,8 @@ DRILLS.livres={name:"Mapa de bits x lista de livres",area:"arq",xp:20,desc:"Quan
 /* ---- perguntas de conceito */
 DRILLS.quiz={name:"Perguntas de conceito",area:"all",xp:10,desc:"Múltipla escolha com o vocabulário dos slides.",
  gen(area){ const pool=QUIZ.filter(q=>!area||area==="all"||q.a===area); const q=pick(pool); return {q, order:shuffle(q.o.map((_,i)=>i))}; },
+ pack(p){ return {qi:QUIZ.indexOf(p.q), q:p.q.q, order:p.order}; },
+ unpack(o){ const q=QUIZ[o.qi]; if(!q||!Array.isArray(o.order)||o.order.length!==q.o.length||[...o.order].sort().some((v,i)=>v!==i)) throw new Error("p inválido"); return {q, order:o.order}; },
  render(p,box,done){
    box.append(h("div",{class:"row"},h("span",{class:"chip "+p.q.a},AREA_LABEL[p.q.a])), h("p",{class:"prompt"},p.q.q));
    const opts=h("div",{class:"opts"}); let ans=false;
@@ -478,7 +480,7 @@ function lessonPanel(id,onStart){
   const panel=h("section",{class:"lesson"},h("div",{class:"row",style:"justify-content:space-between"},h("div",{class:"stack",style:"gap:2px"},h("span",{class:"eyebrow"},"Aula"),h("h2",{},L.t)),seen?h("span",{class:"chip arq"},"vista"):h("span",{class:"chip"},"+15 XP ao terminar")),content);
   const go=h("button",{class:"btn primary"},seen?"Fechar aula":"Entendi, ir para o exercício");
   go.addEventListener("click",()=>{ if(!S.lessons) S.lessons={}; if(!S.lessons[id]){ S.lessons[id]=todayISO(); if(!(S.lessonsXP&&S.lessonsXP[id])) addXP(15,"aula concluída"); else save(); } onStart(); });
-  panel.append(h("div",{class:"row"},go));
+  panel.append(h("div",{class:"row"},go,reportLink(P3.issueUrl({where:"Aula: "+L.t,params:{aula:id},answer:"",expected:""}),"Reportar erro nesta aula")));
   return panel;
 }
 
@@ -486,19 +488,48 @@ function lessonPanel(id,onStart){
 function field(label,id){ const input=h("input",{id,inputmode:"text",autocomplete:"off"}); return {input, el:h("div",{class:"field"},h("label",{for:id},label),input)}; }
 function mark(input,ok){ input.classList.remove("okf","badf"); input.classList.add(ok?"okf":"badf"); input.readOnly=true; }
 function checkBtn(box,fn,done){ const b=h("button",{class:"btn primary"},"Conferir"); b.addEventListener("click",()=>{ b.remove(); const r=fn(); showResult(box,r,done); }); box.append(h("div",{class:"row"},b)); }
+let reportCtx=null;
+const reportLink=(href,text)=>h("a",{class:"report-link",href,target:"_blank",rel:"noopener"},text);
+const plainText=html=>{ const d=document.createElement("div"); d.innerHTML=(html||"").replace(/<(br|\/li|\/p|\/div|\/tr)[^>]*>/gi,"$& "); return d.textContent.replace(/\s+/g," ").trim(); };
+function shortText(t,n){ t=String(t||"").replace(/\s+/g," ").trim(); return t.length>n?t.slice(0,n)+"…":t; }
+function collectAnswer(box){
+  const parts=[];
+  box.querySelectorAll("input").forEach(i=>{
+    const lab=i.id&&box.querySelector(`label[for="${i.id}"]`); const name=lab?lab.textContent.trim():i.id;
+    if(i.type==="checkbox"){ if(i.checked) parts.push(name); }
+    else if(i.value.trim()) parts.push(`${name}: ${i.value.trim()}`);
+  });
+  const sel=[...box.querySelectorAll('button[aria-pressed="true"]')].map(b=>b.classList.contains("ref")?(b.title||b.textContent):b.textContent.trim());
+  if(sel.length) parts.push("marcou: "+sel.join(", "));
+  const pick_=box.querySelector(".opt.wrong, .victim-pick.wrong")||box.querySelector(".opt.right, .victim-pick.right");
+  if(pick_) parts.push("escolheu: "+pick_.textContent.trim());
+  return shortText(parts.join(" | "),300);
+}
+function buildReport(box,r){
+  if(r.report) return r.report;
+  if(!reportCtx) return null;
+  const {id,d,p}=reportCtx;
+  const packed=d.pack?d.pack(p):p;
+  const link=location.href.split("#")[0]+"#treino-"+id+"?p="+P3.encodeParams(packed);
+  return {where:d.name, params:packed, link, answer:collectAnswer(box), expected:shortText(plainText(r.exp),300)};
+}
 function showResult(box,r,done){
   const cls = r.frac>=1?"ok": r.frac>0?"part":"bad";
   const title = r.frac>=1?"Certo":r.frac>0?`Parcial · ${Math.round(r.frac*100)}%`:"Errado";
   const fb=h("div",{class:"feedback "+cls,role:"status"},h("h3",{},title),h("div",{class:"explain",html:r.exp}));
   if(r.extra) fb.append(r.extra);
+  const rep=buildReport(box,r);
+  if(rep) fb.append(h("p",{class:"muted report"},reportLink(P3.issueUrl(rep),"Reportar erro neste exercício")));
   box.append(fb); done(r.frac);
 }
 
 /* ============================================================ roteamento */
 const view=$("#view");
-let current=null;
+let current=null, routeP=null;
 function route(){
-  const r=(location.hash||"#hoje").slice(1);
+  const raw=(location.hash||"#hoje").slice(1); const qi=raw.indexOf("?");
+  const r=qi<0?raw:raw.slice(0,qi);
+  routeP=qi<0?null:new URLSearchParams(raw.slice(qi+1)).get("p");
   document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", (r===a.dataset.r || (r.startsWith("treino-")&&a.dataset.r==="treinos"))?"page":"false"));
   current=r; render();
 }
@@ -595,10 +626,13 @@ function viewDrill(id){
   forceLesson=null;
   view.append(frame);
   const next=h("button",{class:"btn primary"},"Próximo exercício");
+  const genArg=()=>id==="quiz"?quizArea:id==="disco"?"filtro":undefined;
+  let linkedP=routeP; routeP=null;
   function round(){
     body.replaceChildren();
-    const p=d.gen(id==="quiz"?quizArea:id==="disco"?"filtro":undefined);
-    d.render(p,body,(frac)=>{
+    let p=null;
+    const o=linkedP?P3.decodeParams(linkedP):null; linkedP=null;
+    const finish=(frac)=>{
       const ok=frac>=1;
       record(id,ok,frac);
       if(id==="disco"){ const k="disco:"+p.alg; const s2=S.stats[k]||(S.stats[k]={n:0,ok:0,run:0,bestRun:0}); s2.n++; if(ok) s2.ok++; }
@@ -608,7 +642,15 @@ function viewDrill(id){
       const st=S.stats[id];
       addXP(gain + (st.run>0 && st.run%5===0 ? 25 : 0), st.run>0 && st.run%5===0 ? `· ${st.run} seguidos neste treino (+25)` : "");
       body.append(h("div",{class:"row"},next));
-    });
+    };
+    let shown=false;
+    if(o){
+      try{ p=d.unpack?d.unpack(o):o;
+        const ref=Object.keys(d.gen(genArg())); if(ref.filter(k=>k in p).length<Math.ceil(ref.length/2)) throw new Error("p de outro treino");
+        reportCtx={id,d,p}; d.render(p,body,finish); shown=true; }
+      catch(e){ body.replaceChildren(); history.replaceState(null,"",location.href.split("#")[0]+"#treino-"+id); }
+    }
+    if(!shown){ p=d.gen(genArg()); reportCtx={id,d,p}; d.render(p,body,finish); }
   }
   next.addEventListener("click",round);
   round();
@@ -634,6 +676,7 @@ function viewCartas(){
   if(!flipped){ card.append(h("p",{class:"muted",style:"margin:0"},"Responda em voz alta ou no papel, como escreveria na prova. Depois vire a carta.")); const b=h("button",{class:"btn primary"},"Virar carta"); b.addEventListener("click",()=>{flipped=true; render();}); ctr.append(b); }
   else {
     card.append(h("div",{class:"a"},c.r));
+    card.append(h("p",{class:"muted report"},reportLink(P3.issueUrl({where:"Carta "+c.id,params:{carta:c.id},answer:"",expected:""}),"Reportar erro nesta carta")));
     [["Não sabia",-9,"bad"],["Mais ou menos",0,"part"],["Sabia",1,"ok"]].forEach(([l,dv])=>{ const b=h("button",{class:"btn"+(dv===1?" primary":"")},l); b.addEventListener("click",()=>{
       const cur=cardBox(c.id); const nb = dv<0?0 : dv===0? Math.min(cur,1)||1 : Math.min(3,cur+1);
       S.cards[c.id]={b:nb,t:Date.now()}; record("cartas",dv===1,dv===1?1:dv===0?0.5:0);
@@ -675,7 +718,7 @@ function viewSimulado(){
   const frame=h("section",{class:"frame"}); const body=h("div",{class:"frame-body"});
   frame.append(h("div",{class:"frame-head"},h("h2",{},`Questão ${sim.i+1} de ${SIM_PLAN.length}`),h("span",{class:"mono muted"},`${d.name} · vale ${w}`)),body);
   view.append(frame);
-  const p=d.gen(id==="quiz"?"all":undefined);
+  const p=d.gen(id==="quiz"?"all":undefined); reportCtx={id,d,p};
   d.render(p,body,(frac)=>{ sim.score+=w*frac; sim.parts.push({n:d.name,w,p:w*frac}); record(id,frac>=1,frac);
     const nx=h("button",{class:"btn primary"},sim.i+1<SIM_PLAN.length?"Próxima questão":"Ver nota"); nx.addEventListener("click",()=>{ sim.i++; render(); }); body.append(h("div",{class:"row"},nx)); save(); });
 }

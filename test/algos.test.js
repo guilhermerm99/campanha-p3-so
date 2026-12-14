@@ -135,6 +135,7 @@ const solves = {
   fat: p => { const ch=P3.fatChain(p); assert.deepEqual(ch,p.ask==="arq1"?p.A:p.B); },
   inode: p => { const r=P3.inodeBlock(p); assert.equal(r.L,p.L); assert.ok(Number.isInteger(r.disk)); },
   niveis: p => { assert.equal(p.items.length,5); assert.ok(p.items.every(it=>LV_FIXTURE.includes(it))); },
+  seek: p => { const s=P3.seekTime(p); assert.ok(Number.isInteger(s.ms)); assert.ok(s.path.length>p.reqs.length); },
 };
 test("geradores sempre têm solução", () => {
   const rand=P3.makeRng(42);
@@ -147,4 +148,26 @@ test("geradores sempre têm solução", () => {
 test("gerador do disco respeita o filtro", () => {
   const rand=P3.makeRng(9);
   for (let i=0;i<200;i++) assert.ok(["SCAN","C-LOOK"].includes(P3.GEN.disco(rand,["SCAN","C-LOOK"]).alg));
+});
+
+test("tempo de seek: exemplo resolvido", () => {
+  const L={head:20,dir:"sobe",reqs:[10,22,20,2,40,6,38],max:44,msPerCyl:6,retractMs:18};
+  assert.equal(P3.seekTime({...L,alg:"FCFS"}).ms,876);
+  assert.equal(P3.seekTime({...L,alg:"SSTF"}).ms,360);
+  assert.equal(P3.seekTime({...L,alg:"LOOK"}).ms,348);
+  assert.equal(P3.seekTime({...L,alg:"C-SCAN"}).ms,222);
+  assert.equal(P3.seekTime({...L,alg:"C-SCAN"}).cyl,34);
+  const cl=P3.seekTime({...L,alg:"C-LOOK"});
+  assert.equal(cl.cyl,28); assert.equal(cl.ms,28*6+18);
+});
+test("GEN.seek: inteiros, parâmetros no conjunto e sem empate no SSTF", () => {
+  const rand=P3.makeRng(2026);
+  for (let i=0;i<500;i++) {
+    const p=P3.GEN.seek(rand), s=P3.seekTime(p);
+    assert.ok(Number.isInteger(s.cyl)&&Number.isInteger(s.ms));
+    assert.ok([44,99,199].includes(p.max)&&[1,2,3,5,6].includes(p.msPerCyl)&&[10,18,20].includes(p.retractMs));
+    assert.ok(p.reqs.length>=5&&p.reqs.length<=7&&new Set(p.reqs).size===p.reqs.length);
+    assert.ok(p.reqs.every(r=>r>=0&&r<=p.max));
+    if(p.alg==="SSTF"){ let pos=p.head, left=p.reqs.slice(); while(left.length){ left.sort((a,b)=>Math.abs(a-pos)-Math.abs(b-pos)); if(left.length>1) assert.notEqual(Math.abs(left[0]-pos),Math.abs(left[1]-pos)); pos=left.shift(); } }
+  }
 });

@@ -275,6 +275,26 @@ DRILLS.disco={name:"Braço do disco",area:"es",xp:30,desc:"FCFS, SSTF, SCAN, C-L
    },done);
  }};
 
+/* ---- tempo de seek */
+DRILLS.seek={name:"Tempo de seek",area:"es",xp:25,desc:"Cilindros percorridos e tempo total: cilindros × ms por cilindro, mais a retração no C-SCAN e no C-LOOK.",
+ gen(){ return P3.GEN.seek(Math.random); },
+ render(p,box,done){
+   const dirTxt = (p.alg==="FCFS"||p.alg==="SSTF") ? "" : ` Sentido inicial: ${p.dir==="sobe"?"para os maiores cilindros":"para os menores cilindros"}.`;
+   box.append(h("p",{class:"prompt"},`Disco com cilindros 0 a ${p.max}. O braço leva ${p.msPerCyl} ms para passar de um cilindro ao vizinho e ${p.retractMs} ms para a retração (volta ao início, sem contar cilindros). Cabeça no cilindro `,h("b",{},p.head),`. Algoritmo `,h("b",{},p.alg),"."+dirTxt+" Quantos cilindros o braço percorre e qual o tempo total de seek?"));
+   box.append(h("p",{class:"mono muted",style:"margin:0"},"Fila (ordem de chegada): "+p.reqs.join(", ")));
+   const fC=field("Cilindros percorridos","sk-c"), fT=field("Tempo total (ms)","sk-t");
+   box.append(h("div",{class:"fields"},fC.el,fT.el));
+   checkBtn(box,()=>{
+     const s=P3.seekTime(p), retr=s.path.includes("|");
+     const o1=P3.parseNum(fC.input.value)===s.cyl, o2=P3.parseNum(fT.input.value)===s.ms; mark(fC.input,o1); mark(fT.input,o2);
+     const pts=s.path.filter(x=>x!=="|"); const terms=[]; let prev=null;
+     for(const x of s.path){ if(x==="|"){ prev=null; continue; } if(prev!=null) terms.push(Math.abs(x-prev)); prev=x; }
+     const pathTxt=s.path.map(x=>x==="|"?"(volta)":x).join(" → ");
+     const exp=`Ordem do braço: <span class="mono">${pathTxt}</span><br>Cilindros: <span class="mono">${terms.join(" + ")} = <b>${s.cyl}</b></span>${retr?" (a volta não conta)":""}.<br>Tempo: <span class="mono">${s.cyl} × ${p.msPerCyl}${retr?" + "+p.retractMs:""} = <b>${s.ms} ms</b></span>.`;
+     return {frac:([o1,o2].filter(Boolean).length)/2, exp, extra: diskChart(s.path,p.max,p.reqs,null,Math.min(640,Math.max(300,box.clientWidth-20)))};
+   },done);
+ }};
+
 /* ---- níveis de E/S */
 DRILLS.niveis={name:"Níveis do software de E/S",area:"es",xp:15,desc:"Classifique cada tarefa no nível certo (questão da lista).",
  gen(){ return P3.GEN.niveis(Math.random, LV_TASKS); },

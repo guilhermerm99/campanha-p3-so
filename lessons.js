@@ -62,6 +62,18 @@ const LESSONS={
    SUB("Exemplo dos slides: cabeça em 53, subindo, disco 0 a 199"),
    ...charts,
  ];}},
+ seek:{t:"Tempo de seek", body:()=>{
+   const L={head:20,dir:"sobe",reqs:[10,22,20,2,40,6,38],max:44,msPerCyl:6,retractMs:18};
+   const rows=["FCFS","SSTF","LOOK","C-SCAN"].map(a=>{ const s=diskOrder(a,L.head,L.dir,L.reqs,L.max), jump=s.path.includes("|"), ms=s.dist*L.msPerCyl+(jump?L.retractMs:0); return [`<b>${a}</b>`,s.path.map(x=>x==="|"?"(volta)":x).join(" → "),String(s.dist),`${s.dist} × ${L.msPerCyl}${jump?" + "+L.retractMs:""} = <b>${ms} ms</b>`]; });
+   return [
+   P_("Tempo de seek = <b>cilindros percorridos × ms por cilindro</b>. Só o C-SCAN e o C-LOOK têm a volta sem atender: nesses, soma-se uma vez a <b>retração</b>, dada em ms. A volta não conta cilindros."),
+   P_("Um pedido no cilindro onde a cabeça já está é atendido primeiro, com distância 0. No FCFS ele segue a posição na fila, como qualquer outro."),
+   SUB("Exemplo resolvido: cabeça em 20, subindo, disco 0 a 44"),
+   P_("Fila: 10, 22, 20, 2, 40, 6, 38. Cada cilindro leva 6 ms e a retração leva 18 ms."),
+   TBL(["Algoritmo","Ordem do braço","Cilindros","Tempo"],rows),
+   P_("C-LOOK, no mesmo exemplo: 20 → 22 → 38 → 40, depois a volta até o 2, e 2 → 6 → 10. Cilindros: (40 − 20) + (10 − 2) = 28. Tempo: 28 × 6 + 18 = <b>186 ms</b>."),
+   NOTE("A lista de exercícios não traz o C-LOOK com retração. O site usa a mesma regra do C-SCAN: uma retração por volta, sem contar cilindros. Se o enunciado da prova disser outra coisa, vale o enunciado."),
+ ];}},
  niveis:{t:"Os 4 níveis do software de E/S", body:()=>[
    P_("O software de E/S é organizado em camadas. Do mais alto (perto do programa) ao mais baixo (perto do hardware):"),
    TBL(["Nível","O que faz","Pergunta-chave"],[["<b>Software de usuário</b>","faz a chamada (read, write), <b>formata</b> a E/S (printf converte para ASCII), spooling","é algo que a biblioteca do programa faz antes de chamar o SO?"],["<b>E/S independente de dispositivo</b>","interface uniforme, nomes → driver, <b>proteção</b>, <b>buffer/cache</b>, tamanho de bloco único, alocação de dispositivos, erros","vale igual para qualquer dispositivo?"],["<b>Driver</b>","código que <b>depende do hardware</b>: traduz o pedido em comandos e escreve nos registradores da controladora; calcula cilindro/trilha/setor","precisa conhecer o dispositivo específico?"],["<b>Manipulador de interrupção</b>","trata a interrupção do fim da operação e <b>desbloqueia</b> o processo","acontece quando o dispositivo avisa que terminou?"]]),

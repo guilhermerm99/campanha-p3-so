@@ -429,13 +429,23 @@ function validateState(o){
   const isObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
   if(!isObj(o)||typeof o.xp!=="number"||!Number.isFinite(o.xp)||o.xp<0) return {ok:false,error:bad};
   const out={xp:o.xp};
-  for(const k of ["v","streakRun","updatedAt"]){ if(k in o){ if(typeof o[k]!=="number"||!Number.isFinite(o[k])) return {ok:false,error:"Campo "+k+" com formato inválido."}; out[k]=o[k]; } }
+  for(const k of ["v","streakRun","updatedAt","simDone"]){ if(k in o){ if(typeof o[k]!=="number"||!Number.isFinite(o[k])) return {ok:false,error:"Campo "+k+" com formato inválido."}; out[k]=o[k]; } }
   for(const k of ["log","days"]){ if(k in o){ if(!Array.isArray(o[k])) return {ok:false,error:"Campo "+k+" com formato inválido."}; out[k]=o[k]; } }
   for(const k of ["cards","badges","mprog","mdone","best","stats","prefs","lessons","lessonsXP"]){ if(k in o){ if(!isObj(o[k])) return {ok:false,error:"Campo "+k+" com formato inválido."}; out[k]=o[k]; } }
-  if(out.log){ out.log=out.log.filter(e=>isObj(e)&&typeof e.d==="string"); }
-  if(out.days){ out.days=out.days.filter(d=>typeof d==="string"); }
-  for(const k of ["badges","mdone","lessons","lessonsXP"]){ if(out[k]){ const c={}; for(const id of Object.keys(out[k])) if(typeof out[k][id]==="string") c[id]=out[k][id]; out[k]=c; } }
-  if(out.prefs){ const p={}; if(typeof out.prefs.examDate==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(out.prefs.examDate)) p.examDate=out.prefs.examDate;
+  /* Entradas internas malformadas são descartadas, sem rejeitar o arquivo. */
+  const fin=x=>typeof x==="number"&&Number.isFinite(x);
+  const ISO=/^\d{4}-\d{2}-\d{2}$/;
+  const own=x=>Object.keys(x);
+  const pick=(src,keep)=>{ const c={}; for(const id of own(src)){ const v=keep(src[id]); if(v!==undefined) c[id]=v; } return c; };
+  if(out.log) out.log=out.log.filter(e=>isObj(e)&&typeof e.d==="string"&&typeof e.k==="string"&&typeof e.ok==="boolean"&&fin(e.f)&&fin(e.t))
+    .map(e=>({d:e.d,k:e.k,ok:e.ok,f:e.f,t:e.t}));
+  if(out.days) out.days=out.days.filter(d=>typeof d==="string"&&ISO.test(d));
+  if(out.cards) out.cards=pick(out.cards,c=>isObj(c)&&fin(c.b)&&fin(c.t)?{b:c.b,t:c.t}:undefined);
+  if(out.stats) out.stats=pick(out.stats,t=>isObj(t)&&fin(t.n)&&fin(t.ok)?{n:t.n,ok:t.ok,run:fin(t.run)?t.run:0,bestRun:fin(t.bestRun)?t.bestRun:0}:undefined);
+  if(out.best) out.best=pick(out.best,v=>fin(v)?v:undefined);
+  if(out.mprog) out.mprog=pick(out.mprog,m=>isObj(m)?pick(m,v=>fin(v)?v:undefined):undefined);
+  for(const k of ["badges","mdone","lessons","lessonsXP"]) if(out[k]) out[k]=pick(out[k],v=>typeof v==="string"?v:undefined);
+  if(out.prefs){ const p={}; if(typeof out.prefs.examDate==="string"&&ISO.test(out.prefs.examDate)) p.examDate=out.prefs.examDate;
     if(Array.isArray(out.prefs.disco)) p.disco=out.prefs.disco.filter(a=>typeof a==="string"); out.prefs=p; }
   return {ok:true,state:out};
 }

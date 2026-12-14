@@ -1,0 +1,16 @@
+{
+  "name": "Campanha P3 SO",
+  "short_name": "P3 SO",
+  "description": "Treino gamificado para a P3 de Sistemas Operacionais (UnB): memória virtual, arquivos e E/S.",
+  "lang": "pt-BR",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "theme_color": "#2340b8",
+  "background_color": "#f6f8fb",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

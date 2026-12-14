@@ -814,3 +814,19 @@ function resetPanel(){
 }
 
 route();
+
+// PWA: só em http(s). O aviso de versão nova é persistente, diferente do toast.
+if("serviceWorker" in navigator && /^https?:/.test(location.protocol)){
+  const showUpdate=reg=>{
+    if(document.getElementById("update")) return;
+    const b=h("button",{type:"button"},"Atualizar");
+    b.addEventListener("click",()=>{ b.disabled=true; (reg.waiting||{postMessage(){}}).postMessage("skipWaiting"); });
+    document.body.append(h("div",{class:"update",id:"update",role:"status"},h("span",{},"Versão nova disponível"),b));
+  };
+  const hadController=!!navigator.serviceWorker.controller; let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(!hadController||reloaded) return; reloaded=true; location.reload(); });
+  navigator.serviceWorker.register("sw.js").then(reg=>{
+    if(reg.waiting&&navigator.serviceWorker.controller) showUpdate(reg);
+    reg.addEventListener("updatefound",()=>{ const w=reg.installing; if(!w) return; w.addEventListener("statechange",()=>{ if(w.state==="installed"&&navigator.serviceWorker.controller) showUpdate(reg); }); });
+  }).catch(()=>{});
+}

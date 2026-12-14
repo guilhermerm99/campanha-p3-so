@@ -105,6 +105,15 @@ const LESSONS={
    STEPS(["Byte 2100 → L = 2100 ÷ 1024 = 2 → d2 = bloco <b>9</b>.","Byte 10300 → L = 10 → passou dos diretos → 1ª entrada do bloco 3 (que contém 12, 4, …) = bloco <b>12</b>."]),
    NOTE("Tamanho máximo com 10 diretos + indireto simples de 256 endereços e blocos de 1 KB: (10 + 256) × 1 KB = 266 KB."),
  ]},
+ inodemax:{t:"Tamanho máximo de um arquivo (i-nodo)", body:()=>[
+   P_("O tamanho máximo é o número de blocos que o i-nodo consegue endereçar vezes o tamanho do bloco. Um bloco indireto é um bloco cheio de endereços, então o primeiro passo é saber quantos cabem."),
+   STEPS(["<b>n</b> = tamanho do bloco ÷ tamanho do endereço.","<b>Blocos</b> = diretos + n (indireto simples) + n² (duplo, se houver) + n³ (triplo, se houver).","<b>Tamanho</b> = blocos × tamanho do bloco."]),
+   SUB("Exemplo: 10 diretos e indireto simples"),
+   P_("Blocos de 1 KB e endereços de 4 bytes: n = 1024 ÷ 4 = 256. Blocos = 10 + 256 = 266. Tamanho = 266 × 1 KB = <b>266 KB</b>."),
+   SUB("Exemplo com indireto duplo"),
+   P_("Mesmo i-nodo, agora com indireto duplo: blocos = 10 + 256 + 256² = 10 + 256 + 65.536 = 65.802. Tamanho = 65.802 × 1 KB = 65.802 KB, que dá <b>64,26 MB</b> (1 MB = 1024 KB)."),
+   NOTE("Quando há duplo ou triplo, só o último termo pesa: no exemplo, 65.536 dos 65.802 blocos. Com triplo, n³ domina, e o resultado passa de GB."),
+ ]},
  "area-mem":{t:"Teoria de memória virtual", body:()=>[
    P_("Esta aula cobre o que as perguntas e as cartas de memória cobram. Os cálculos (tradução, tabela de 2 níveis, FIFO/LRU, quem sai) têm aula própria em cada treino."),
    SUB("Compactação, overlay e memória virtual"),

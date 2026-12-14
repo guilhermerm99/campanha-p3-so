@@ -373,3 +373,37 @@ test("estado rico sobrevive à validação sem mudar", () => {
   const fx=JSON.parse(require("node:fs").readFileSync(require("node:path").join(__dirname,"fixtures","state-rich.json"),"utf8"));
   const r=P3.validateState(fx); assert.equal(r.ok,true); assert.deepEqual(r.state,fx);
 });
+
+test("seek C-LOOK/C-SCAN com pedidos de um lado só não contam retração", () => {
+  const L={head:50,dir:"sobe",reqs:[60,80],max:99,msPerCyl:1,retractMs:100};
+  const cl=P3.seekTime({...L,alg:"C-LOOK"});
+  assert.equal(cl.cyl,30); assert.equal(cl.ms,30); assert.ok(!cl.path.includes("|"));
+  const cs=P3.seekTime({...L,alg:"C-SCAN"});
+  assert.equal(cs.ms,cs.cyl);
+  const both=P3.seekTime({...L,reqs:[60,80,10],alg:"C-LOOK"});
+  assert.ok(both.path.includes("|")); assert.equal(both.ms,both.cyl+100);
+});
+test("matchesGen rejeita zero em campos positivos e aceita todo clock gerado", () => {
+  const rand=P3.makeRng(31);
+  const clock=()=>P3.GEN.clock(rand);
+  const q=JSON.parse(JSON.stringify(P3.GEN.clock(()=>0.9)));
+  assert.ok(P3.matchesGen(clock,q,{enums:["kind","unit","mode"]}));
+  assert.ok(!P3.matchesGen(clock,{...q,mhz:0},{enums:["kind","unit","mode"]}));
+  const lv=()=>P3.GEN.livres(rand), pl=JSON.parse(JSON.stringify(lv()));
+  assert.ok(!P3.matchesGen(lv,{...pl,block:0}));
+  const sub=()=>P3.GEN.subst(rand), ps=JSON.parse(JSON.stringify(sub()));
+  assert.ok(!P3.matchesGen(sub,{...ps,nf:0},{enums:["alg"]}));
+  const rand2=P3.makeRng(77);
+  for(let i=0;i<2000;i++){
+    const p=JSON.parse(JSON.stringify(P3.GEN.clock(rand2)));
+    assert.ok(P3.matchesGen(()=>P3.GEN.clock(rand),p,{enums:["kind","unit","mode"]}), JSON.stringify(p));
+  }
+});
+test("niveisValid exige itens do banco de tarefas", () => {
+  const T=[["t1","Usuário"],["t2","Driver"]];
+  assert.ok(P3.niveisValid({items:[["t1","Usuário"],["t2","Driver"]]},T));
+  assert.ok(!P3.niveisValid({items:[["t1","Driver"]]},T));
+  assert.ok(!P3.niveisValid({items:[["x","Usuário"]]},T));
+  assert.ok(!P3.niveisValid({items:["t1"]},T));
+  assert.ok(!P3.niveisValid({},T));
+});

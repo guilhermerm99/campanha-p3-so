@@ -102,6 +102,7 @@ function credit(keys){
 /* ============================================================ cartas (respostas de prova) */
 
 /* ============================================================ geradores de exercício */
+const esc=v=>String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const AREA_LABEL={mem:"Memória",arq:"Arquivos",es:"E/S"};
 const DRILLS={};
 
@@ -122,7 +123,8 @@ DRILLS.trad={name:"Tradução de endereço",area:"mem",xp:20,desc:"Endereço vir
      mark(fP.input,okP); mark(fD.input,okD); if(!isPF) mark(fA.input,okA);
      const n=[okP,okD,okA].filter(Boolean).length;
      const frame=p.table[p.page];
-     const exp = `${p.va} ÷ ${p.ps} = <b>${p.page}</b>, resto <b>${p.off}</b>. ` + (isPF ? `A página ${p.page} está ausente: <b>page fault</b>. O SO carrega a página e a instrução é reexecutada.` : `A página ${p.page} está no frame ${frame}: ${frame} × ${p.ps} + ${p.off} = <b>${p.pa}</b>.`);
+     const [eva,eps,epg,eoff,epa,efr]=[p.va,p.ps,p.page,p.off,p.pa,frame].map(esc);
+     const exp = `${eva} ÷ ${eps} = <b>${epg}</b>, resto <b>${eoff}</b>. ` + (isPF ? `A página ${epg} está ausente: <b>page fault</b>. O SO carrega a página e a instrução é reexecutada.` : `A página ${epg} está no frame ${efr}: ${efr} × ${eps} + ${eoff} = <b>${epa}</b>.`);
      return {frac:n/3, exp};
    },done);
  }};
@@ -143,8 +145,8 @@ DRILLS.multi={name:"Tabela de 2 níveis",area:"mem",xp:20,desc:"Desenho da prova
      const oks = P3.parseNum(fs.input.value)===pageSize, okn = (/^\d+$/.test(rawN) && +rawN===nExp) || P3.parseNum(rawN)===2**nExp;
      [[fx.input,okx],[fy.input,oky],[fs.input,oks],[fn.input,okn]].forEach(([i,o])=>mark(i,o));
      const n=[okx,oky,oks,okn].filter(Boolean).length;
-     let exp=`Organização: tabela multinível (2 níveis). Página: campos de ${p.a} e ${p.b} bits; deslocamento: ${p.d} bits.<br>x = 2^${p.a} − 1 = <b>${X-1}</b> (a tabela tem ${X} entradas). y = 2^${p.b} − 1 = <b>${Y-1}</b> (${Y} entradas). Página = 2^${p.d} = <b>${2**p.d}</b> bytes. Nº de páginas = 2^${p.a+p.b}.`;
-     if((vx===X && okx)||(vy===Y && oky)) exp+=`<br>Você deu o número de entradas em vez do último índice. Aceito, mas na prova escreva "tem 2^${p.a} entradas, de 0 a ${X-1}".`;
+     let exp=`Organização: tabela multinível (2 níveis). Página: campos de ${esc(p.a)} e ${esc(p.b)} bits; deslocamento: ${esc(p.d)} bits.<br>x = 2^${esc(p.a)} − 1 = <b>${X-1}</b> (a tabela tem ${X} entradas). y = 2^${esc(p.b)} − 1 = <b>${Y-1}</b> (${Y} entradas). Página = 2^${esc(p.d)} = <b>${2**p.d}</b> bytes. Nº de páginas = 2^${p.a+p.b}.`;
+     if((vx===X && okx)||(vy===Y && oky)) exp+=`<br>Você deu o número de entradas em vez do último índice. Aceito, mas na prova escreva "tem 2^${esc(p.a)} entradas, de 0 a ${X-1}".`;
      return {frac:n/4,exp};
    },done);
  }};
@@ -218,7 +220,7 @@ function diskChart(path,max,reqs,user,Wpx){
     const isReq=reqs.includes(v), isHead=v===head;
     svg+=`<line x1="${x}" y1="${top-8}" x2="${x}" y2="${H-8}" style="stroke:var(--line);stroke-width:1;stroke-dasharray:${isReq?"0":"2 4"}"/>`;
     if(Math.abs(tx-x)>1) svg+=`<line x1="${tx}" y1="21" x2="${x}" y2="${top-10}" style="stroke:var(--muted);stroke-width:.8;opacity:.7"/>`;
-    svg+=`<text x="${tx}" y="16" text-anchor="middle" style="fill:${isHead?"var(--fault)":isReq?"var(--ink)":"var(--muted)"};font:${isHead?600:400} 11px var(--f-mono)">${v}</text>`; });
+    svg+=`<text x="${tx}" y="16" text-anchor="middle" style="fill:${isHead?"var(--fault)":isReq?"var(--ink)":"var(--muted)"};font:${isHead?600:400} 11px var(--f-mono)">${esc(v)}</text>`; });
   const pathD=(list,dashedJumps)=>{ let d=""; list.forEach((p,i)=>{ const x=X(p.v), y=top+i*RH; d+=(i===0?"M":"L")+x+" "+y+" "; }); return d; };
   if(user && user.length){ const up=user.map((v,i)=>({v})); let d=""; up.forEach((p,i)=>{ d+=(i?"L":"M")+X(p.v)+" "+(top+i*RH)+" "; }); svg+=`<path d="${d}" style="fill:none;stroke:var(--bad);stroke-width:1.5;stroke-dasharray:5 4;opacity:.8"/>`; }
   for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i]; svg+=`<line x1="${X(a.v)}" y1="${top+(i-1)*RH}" x2="${X(b.v)}" y2="${top+i*RH}" style="stroke:var(--accent);stroke-width:2.2;${b.jump?"stroke-dasharray:6 5;opacity:.6":""}"/>`; }
@@ -355,7 +357,7 @@ DRILLS.pos={name:"Posição corrente",area:"arq",xp:15,desc:"Siga open, read, wr
    const f1=field("Posição corrente final","p-pos"), f2=field("Conteúdo do buff após o último read","p-buf");
    box.append(h("div",{class:"fields"},f1.el,f2.el));
    checkBtn(box,()=>{ const r=P3.posRun(p); const o1=+f1.input.value===r.pos, o2=norm(f2.input.value).replace(/"/g,"")===norm(r.lastRead); mark(f1.input,o1); mark(f2.input,o2);
-     return {frac:([o1,o2].filter(Boolean).length)/2, exp:r.trace.join("<br>")+`<br>Arquivo final: <code>${r.file}</code>. Cada read e write avança a posição do número de bytes lidos ou escritos; o seek apenas reposiciona.`}; },done);
+     return {frac:([o1,o2].filter(Boolean).length)/2, exp:r.trace.join("<br>")+`<br>Arquivo final: <code>${esc(r.file)}</code>. Cada read e write avança a posição do número de bytes lidos ou escritos; o seek apenas reposiciona.`}; },done);
  }};
 
 /* ---- cadeia na tabela de blocos */
@@ -367,7 +369,7 @@ DRILLS.fat={name:"Tabela geral de blocos",area:"arq",xp:15,desc:"Lista encadeada
    box.append(h("div",{class:"tblwrap"},h("table",{class:"t"},h("tr",{},h("th",{},"Bloco"),...keys.map(k=>h("th",{},k))),h("tr",{},h("th",{},"Próximo"),...keys.map(k=>h("td",{},p.next[k]))))));
    const f=field("Blocos separados por vírgula","f-ch"); box.append(f.el);
    checkBtn(box,()=>{ const ch=P3.fatChain(p); const got=f.input.value.split(/[^0-9]+/).filter(Boolean).map(Number); const ok=got.join(",")===ch.join(","); mark(f.input,ok);
-     return {frac:ok?1:0, exp:`${p.ask}: <b>${ch.join(" → ")}</b> → fim. A entrada do diretório guarda só o primeiro bloco; o resto vem da tabela, que fica toda em memória (por isso o acesso aleatório não precisa ler os blocos anteriores no disco).`}; },done);
+     return {frac:ok?1:0, exp:`${esc(p.ask)}: <b>${ch.join(" → ")}</b> → fim. A entrada do diretório guarda só o primeiro bloco; o resto vem da tabela, que fica toda em memória (por isso o acesso aleatório não precisa ler os blocos anteriores no disco).`}; },done);
  }};
 
 /* ---- i-nodo */
@@ -380,7 +382,7 @@ DRILLS.inode={name:"Bloco via i-nodo",area:"arq",xp:20,desc:"Byte do arquivo →
    const fL=field("Bloco lógico do arquivo (byte ÷ 1024)","i-l"), fB=field("Bloco do disco","i-b");
    box.append(h("div",{class:"fields"},fL.el,fB.el));
    checkBtn(box,()=>{ const {disk} = P3.inodeBlock(p); const o1=+fL.input.value===p.L, o2=+fB.input.value===disk; mark(fL.input,o1); mark(fB.input,o2);
-     const exp = `${p.off} ÷ 1024 = bloco lógico <b>${p.L}</b>. ` + (p.L<10 ? `É um dos 10 diretos: posição d${p.L} do i-nodo → bloco <b>${disk}</b>.` : `Passou dos 10 diretos: entrada ${p.L-10} do bloco indireto ${p.ind} → bloco <b>${disk}</b>. Esse acesso custa uma leitura a mais (o bloco indireto).`);
+     const exp = `${esc(p.off)} ÷ 1024 = bloco lógico <b>${esc(p.L)}</b>. ` + (p.L<10 ? `É um dos 10 diretos: posição d${p.L} do i-nodo → bloco <b>${disk}</b>.` : `Passou dos 10 diretos: entrada ${p.L-10} do bloco indireto ${p.ind} → bloco <b>${disk}</b>. Esse acesso custa uma leitura a mais (o bloco indireto).`);
      return {frac:([o1,o2].filter(Boolean).length)/2, exp}; },done);
  }};
 
@@ -487,7 +489,7 @@ function lessonPanel(id,onStart){
 /* ============================================================ helpers de UI de exercício */
 function field(label,id){ const input=h("input",{id,inputmode:"text",autocomplete:"off"}); return {input, el:h("div",{class:"field"},h("label",{for:id},label),input)}; }
 function mark(input,ok){ input.classList.remove("okf","badf"); input.classList.add(ok?"okf":"badf"); input.readOnly=true; }
-function checkBtn(box,fn,done){ const b=h("button",{class:"btn primary"},"Conferir"); b.addEventListener("click",()=>{ b.remove(); const r=fn(); showResult(box,r,done); }); box.append(h("div",{class:"row"},b)); }
+function checkBtn(box,fn,done){ const b=h("button",{class:"btn primary"},"Conferir"); b.addEventListener("click",()=>{ b.remove(); let r; try{ r=fn(); }catch(e){ if(reportCtx&&reportCtx.fallback){ reportCtx.fallback(); return; } throw e; } showResult(box,r,done); }); box.append(h("div",{class:"row"},b)); }
 let reportCtx=null;
 const reportLink=(href,text)=>h("a",{class:"report-link",href,target:"_blank",rel:"noopener"},text);
 const plainText=html=>{ const d=document.createElement("div"); d.innerHTML=(html||"").replace(/<(br|\/li|\/p|\/div|\/tr)[^>]*>/gi,"$& "); return d.textContent.replace(/\s+/g," ").trim(); };
@@ -510,7 +512,7 @@ function buildReport(box,r){
   if(!reportCtx) return null;
   const {id,d,p}=reportCtx;
   const packed=d.pack?d.pack(p):p;
-  const link=location.href.split("#")[0]+"#treino-"+id+"?p="+P3.encodeParams(packed);
+  const link=P3.publicBase(location)+"#treino-"+id+"?p="+P3.encodeParams(packed);
   return {where:d.name, params:packed, link, answer:collectAnswer(box), expected:shortText(plainText(r.exp),300)};
 }
 function showResult(box,r,done){
@@ -628,6 +630,7 @@ function viewDrill(id){
   const next=h("button",{class:"btn primary"},"Próximo exercício");
   const genArg=()=>id==="quiz"?quizArea:id==="disco"?"filtro":undefined;
   let linkedP=routeP; routeP=null;
+  const stripP=()=>{ if(location.hash.includes("?")) history.replaceState(null,"",location.href.split("#")[0]+"#treino-"+id); };
   function round(){
     body.replaceChildren();
     let p=null;
@@ -645,12 +648,14 @@ function viewDrill(id){
     };
     let shown=false;
     if(o){
-      try{ p=d.unpack?d.unpack(o):o;
-        const ref=Object.keys(d.gen(genArg())); if(ref.filter(k=>k in p).length<Math.ceil(ref.length/2)) throw new Error("p de outro treino");
-        reportCtx={id,d,p}; d.render(p,body,finish); shown=true; }
-      catch(e){ body.replaceChildren(); history.replaceState(null,"",location.href.split("#")[0]+"#treino-"+id); }
+      try{
+        p=d.unpack?d.unpack(o):o;
+        if(id!=="quiz"&&!P3.matchesGen(()=>P3.GEN[id](Math.random),p,{enums:["alg","dir","mode","kind","unit","ask"]})) throw new Error("p inválido");
+        reportCtx={id,d,p,fallback:()=>{ reportCtx.fallback=null; round(); }};
+        d.render(p,body,finish); shown=true;
+      }catch(e){ body.replaceChildren(); }
     }
-    if(!shown){ p=d.gen(genArg()); reportCtx={id,d,p}; d.render(p,body,finish); }
+    if(!shown){ stripP(); p=d.gen(genArg()); reportCtx={id,d,p}; d.render(p,body,finish); }
   }
   next.addEventListener("click",round);
   round();

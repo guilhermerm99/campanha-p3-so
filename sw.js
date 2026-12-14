@@ -22,7 +22,7 @@ const ASSETS=[
 const CACHE="p3-"+VERSION;
 
 self.addEventListener("install",e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(a,{cache:"reload"})))));
 });
 
 self.addEventListener("activate",e=>{
@@ -36,12 +36,8 @@ self.addEventListener("fetch",e=>{
   if(url.origin!==self.location.origin) return;
   // navegacao ignora hash e query e cai no index.html em cache
   const key=req.mode==="navigate"?new Request("./index.html"):req;
-  e.respondWith(caches.open(CACHE).then(async c=>{
-    const hit=await c.match(key);
-    const net=fetch(key).then(r=>{ if(r&&r.ok&&r.type==="basic") c.put(key,r.clone()); return r; });
-    if(hit){ net.catch(()=>{}); return hit; }
-    return net;
-  }));
+  // cache primeiro; sem revalidar nem gravar, para nao misturar versoes
+  e.respondWith(caches.open(CACHE).then(async c=>(await c.match(key))||fetch(key)));
 });
 
 self.addEventListener("message",e=>{

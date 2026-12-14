@@ -355,3 +355,21 @@ test("validateState descarta campos desconhecidos e data inválida", () => {
   assert.deepEqual(r.state.prefs,{disco:["SCAN"]}); assert.deepEqual(r.state.badges,{a:"2026-01-01"});
   assert.equal(P3.validateState({xp:1,prefs:{examDate:"2026-12-20"}}).state.prefs.examDate,"2026-12-20");
 });
+
+test("validateState descarta entradas internas malformadas sem rejeitar o arquivo", () => {
+  const r=P3.validateState({xp:1,cards:{c1:null,c2:{b:"x",t:1},c3:{b:2,t:5}},best:{simulado:"7",ok:6},stats:{trad:5,x:{n:1,ok:NaN},y:{n:2,ok:1}},
+    mprog:{seg:{a:1,b:"2"},ter:3},days:["2026-01-01","x",5],log:[{d:"2026-01-01",k:"trad",ok:true,f:1,t:1},{d:"2026-01-01"},null],mdone:{seg:"2026-01-01",ter:true},simDone:2});
+  assert.equal(r.ok,true); const s=r.state;
+  assert.deepEqual(s.cards,{c3:{b:2,t:5}}); assert.deepEqual(s.best,{ok:6});
+  assert.deepEqual(s.stats,{y:{n:2,ok:1,run:0,bestRun:0}}); assert.deepEqual(s.mprog,{seg:{a:1}});
+  assert.deepEqual(s.days,["2026-01-01"]); assert.equal(s.log.length,1); assert.deepEqual(s.mdone,{seg:"2026-01-01"}); assert.equal(s.simDone,2);
+  assert.equal(P3.validateState({xp:1,simDone:"2"}).ok,false);
+});
+test("estado validado não quebra os acessos do app", () => {
+  const S=P3.validateState({xp:1,cards:{c1:null},stats:{a:1},best:{simulado:"7"},mprog:{seg:null}}).state;
+  assert.doesNotThrow(()=>{ Object.values(S.cards||{}).filter(c=>c.b>=3); (S.best||{}).simulado; Object.values(S.stats||{}).forEach(t=>{t.n++;t.ok++;}); });
+});
+test("estado rico sobrevive à validação sem mudar", () => {
+  const fx=JSON.parse(require("node:fs").readFileSync(require("node:path").join(__dirname,"fixtures","state-rich.json"),"utf8"));
+  const r=P3.validateState(fx); assert.equal(r.ok,true); assert.deepEqual(r.state,fx);
+});

@@ -337,3 +337,21 @@ test("matchesGen limita os valores aceitos", () => {
     for(let i=0;i<200;i++) assert.ok(P3.matchesGen(gen,JSON.parse(JSON.stringify(gen())),{enums:["alg","dir","mode","kind","unit","ask"]}), k);
   }
 });
+
+/* ---- importar progresso */
+test("validateState aceita estado mínimo e completo antigo", () => {
+  assert.equal(P3.validateState({v:1,xp:0}).ok,true);
+  const fx=JSON.parse(require("node:fs").readFileSync(require("node:path").join(__dirname,"fixtures","state-v1.json"),"utf8"));
+  const r=P3.validateState(fx); assert.equal(r.ok,true); assert.equal(r.state.xp,fx.xp); assert.deepEqual(r.state.cards,fx.cards);
+});
+test("validateState rejeita lixo", () => {
+  for(const x of [null,[],{xp:"10"},{},{xp:5,stats:[]},{xp:-1},{xp:Infinity},{xp:5,log:{}},{xp:5,v:"1"}]) assert.equal(P3.validateState(x).ok,false);
+  assert.equal(P3.validateState({}).error,"O arquivo não é um progresso da Campanha P3 SO.");
+  assert.equal(P3.validateState({xp:5,stats:[]}).error,"Campo stats com formato inválido.");
+});
+test("validateState descarta campos desconhecidos e data inválida", () => {
+  const r=P3.validateState({xp:5,foo:1,prefs:{examDate:"<img src=x onerror=alert(1)>",disco:["SCAN",3],x:1},badges:{a:"2026-01-01",b:5}});
+  assert.equal(r.ok,true); assert.equal("foo" in r.state,false);
+  assert.deepEqual(r.state.prefs,{disco:["SCAN"]}); assert.deepEqual(r.state.badges,{a:"2026-01-01"});
+  assert.equal(P3.validateState({xp:1,prefs:{examDate:"2026-12-20"}}).state.prefs.examDate,"2026-12-20");
+});

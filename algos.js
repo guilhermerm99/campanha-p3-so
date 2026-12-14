@@ -423,12 +423,29 @@ function publicBase(loc){
   return /^https?:$/.test(loc.protocol)?loc.origin+loc.pathname:"https://guilhermerm99.github.io/campanha-p3-so/";
 }
 
+/* Valida e saneia um progresso importado. Nunca altera o objeto recebido. */
+function validateState(o){
+  const bad="O arquivo não é um progresso da Campanha P3 SO.";
+  const isObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+  if(!isObj(o)||typeof o.xp!=="number"||!Number.isFinite(o.xp)||o.xp<0) return {ok:false,error:bad};
+  const out={xp:o.xp};
+  for(const k of ["v","streakRun","updatedAt"]){ if(k in o){ if(typeof o[k]!=="number"||!Number.isFinite(o[k])) return {ok:false,error:"Campo "+k+" com formato inválido."}; out[k]=o[k]; } }
+  for(const k of ["log","days"]){ if(k in o){ if(!Array.isArray(o[k])) return {ok:false,error:"Campo "+k+" com formato inválido."}; out[k]=o[k]; } }
+  for(const k of ["cards","badges","mprog","mdone","best","stats","prefs","lessons","lessonsXP"]){ if(k in o){ if(!isObj(o[k])) return {ok:false,error:"Campo "+k+" com formato inválido."}; out[k]=o[k]; } }
+  if(out.log){ out.log=out.log.filter(e=>isObj(e)&&typeof e.d==="string"); }
+  if(out.days){ out.days=out.days.filter(d=>typeof d==="string"); }
+  for(const k of ["badges","mdone","lessons","lessonsXP"]){ if(out[k]){ const c={}; for(const id of Object.keys(out[k])) if(typeof out[k][id]==="string") c[id]=out[k][id]; out[k]=c; } }
+  if(out.prefs){ const p={}; if(typeof out.prefs.examDate==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(out.prefs.examDate)) p.examDate=out.prefs.examDate;
+    if(Array.isArray(out.prefs.disco)) p.disco=out.prefs.disco.filter(a=>typeof a==="string"); out.prefs=p; }
+  return {ok:true,state:out};
+}
+
 /* ============================================================ export */
 const API={
   makeRng, rndWith, pickWith, shuffleWith,
   parseNum,
   translate, multi, simulate, victimSolve, diskOrder, seekTime, clockQuantum, clockRegister, posRun, fatChain, inodeBlock, inodeMax, freeSpace, parseKB, sizeLabel,
-  encodeParams, decodeParams, issueUrl, sameShape, matchesGen, publicBase,
+  encodeParams, decodeParams, issueUrl, sameShape, matchesGen, publicBase, validateState,
   GEN,
 };
 (typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);

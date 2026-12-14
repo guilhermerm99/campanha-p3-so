@@ -763,10 +763,41 @@ function viewConquistas(){
   view.append(h("section",{class:"stack"},h("span",{class:"eyebrow"},"Desempenho por treino"),stat));
   view.append(resetPanel());
 }
-function armBtn(label,done,fn){
+function armBtn(label,done,fn,quiet){
   const b=h("button",{class:"btn"},label);
-  b.addEventListener("click",()=>{ if(b.dataset.arm){ fn(); save(); render(); toast(done); } else { b.dataset.arm=1; b.textContent="Toque de novo para confirmar"; b.classList.add("primary"); setTimeout(()=>{ delete b.dataset.arm; b.textContent=label; b.classList.remove("primary"); },3000); } });
+  b.addEventListener("click",()=>{ if(b.dataset.arm){ delete b.dataset.arm; b.textContent=label; b.classList.remove("primary"); if(quiet){ fn(); return; } fn(); save(); render(); toast(done); } else { b.dataset.arm=1; b.textContent="Toque de novo para confirmar"; b.classList.add("primary"); setTimeout(()=>{ delete b.dataset.arm; b.textContent=label; b.classList.remove("primary"); },3000); } });
   return b;
+}
+/* ---- exportar e importar progresso */
+const MAX_IMPORT=2*1024*1024;
+function exportProgress(){
+  const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=h("a",{href:url,download:"campanha-p3-so-progresso-"+todayISO()+".json"});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function importProgress(file){
+  if(!file) return;
+  if(file.size>MAX_IMPORT){ toast("Arquivo grande demais para ser um progresso."); return; }
+  const fr=new FileReader();
+  fr.onerror=()=>toast("Não foi possível ler o arquivo.");
+  fr.onload=()=>{
+    let obj; try { obj=JSON.parse(String(fr.result)); } catch(e){ toast("O arquivo não é um JSON válido."); return; }
+    const r=P3.validateState(obj);
+    if(!r.ok){ toast(esc(r.error)); return; }
+    S=Object.assign(blank(),r.state); cardQueue=[]; sim=null; save(); render(); toast("Progresso importado.");
+  };
+  fr.readAsText(file);
+}
+let importInput=null;
+function pickImport(){
+  if(!importInput){
+    importInput=h("input",{type:"file",accept:"application/json,.json",hidden:"",tabindex:"-1","aria-hidden":"true"});
+    importInput.addEventListener("change",()=>{ const f=importInput.files[0]; importInput.value=""; importProgress(f); });
+    document.body.append(importInput);
+  }
+  importInput.click();
 }
 function resetPanel(){
   const opts=[
@@ -777,7 +808,9 @@ function resetPanel(){
     ["Zerar tudo","Progresso zerado","XP, nível, missões, cartas, conquistas, simulado e aulas. Não dá para desfazer.",()=>{ const pr=S.prefs; S=blank(); if(pr) S.prefs=pr; cardQueue=[]; sim=null; }],
   ];
   return h("section",{class:"panel stack",id:"recomecar"},h("span",{class:"eyebrow"},"Recomeçar"),h("p",{class:"muted",style:"margin:0"},"Cada botão pede um segundo toque para confirmar."),
-    ...opts.map(([l,done,d,fn])=>h("div",{class:"task",style:"grid-template-columns:1fr auto"},h("div",{},h("b",{},l),h("div",{class:"muted",style:"font-size:.88rem"},d)),armBtn(l,done,fn))));
+    ...opts.map(([l,done,d,fn])=>h("div",{class:"task",style:"grid-template-columns:1fr auto"},h("div",{},h("b",{},l),h("div",{class:"muted",style:"font-size:.88rem"},d)),armBtn(l,done,fn))),
+    h("div",{class:"task",style:"grid-template-columns:1fr auto"},h("div",{},h("b",{},"Exportar progresso"),h("div",{class:"muted",style:"font-size:.88rem"},"Baixa um arquivo com o progresso deste navegador.")),(()=>{ const b=h("button",{class:"btn"},"Exportar progresso"); b.addEventListener("click",exportProgress); return b; })()),
+    h("div",{class:"task",style:"grid-template-columns:1fr auto"},h("div",{},h("b",{},"Importar progresso"),h("div",{class:"muted",style:"font-size:.88rem"},"Isso substitui o progresso deste navegador.")),armBtn("Importar progresso","",pickImport,true)));
 }
 
 route();

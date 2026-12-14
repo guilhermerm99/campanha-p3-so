@@ -332,8 +332,8 @@ DRILLS.clock={name:"Clock e quantum",area:"es",xp:15,desc:"Do período do oscila
    box.append(h("div",{class:"fields"},field1.el));
    const MODES={"disparo único":"o software recarrega o contador a cada quantum","onda quadrada":"o registrador é copiado automaticamente para o contador"};
    box.append(h("p",{class:"prompt"},"No modo ",h("b",{},p.mode),", qual descrição confere?"));
-   let sel=null; const pickRow=h("div",{class:"row"});
-   const btns=Object.entries(MODES).map(([k,t])=>{ const b=h("button",{class:"victim-pick","aria-pressed":"false"},t);
+   let sel=null; const pickRow=h("div",{class:"opts"});
+   const btns=Object.entries(MODES).map(([k,t])=>{ const b=h("button",{class:"opt","aria-pressed":"false"},t);
      b.addEventListener("click",()=>{ sel=k; btns.forEach(x=>x.b.setAttribute("aria-pressed",String(x.k===k))); });
      pickRow.append(b); return {k,b}; });
    box.append(pickRow);

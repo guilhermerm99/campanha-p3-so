@@ -281,3 +281,42 @@ test("issueUrl usa o template e respeita o limite", () => {
   const big2=P3.issueUrl({where:"X",params:{v:"é".repeat(20000)},answer:"a".repeat(9000),expected:"b"});
   assert.ok(big2.length<=7000);
 });
+
+/* ---- validação dos parâmetros do link */
+const CT = require("../content.js");
+test("sameShape aceita o p de cada gerador", () => {
+  const rand=P3.makeRng(7);
+  for(const k of Object.keys(P3.GEN)){
+    const gen=()=>P3.GEN[k](rand);
+    for(let i=0;i<40;i++){
+      const p=JSON.parse(JSON.stringify(gen()));
+      assert.ok(P3.matchesGen(gen,p,{enums:["alg","dir","mode","kind","unit","ask"]}), k+" "+JSON.stringify(p));
+    }
+  }
+});
+test("sameShape rejeita injeção, chaves extras, NaN e arrays grandes", () => {
+  const ref={ps:4096,table:[null,1,2],va:10,s:"ok"};
+  assert.ok(P3.sameShape({ps:1,table:[3,null],va:2,s:"x"},ref));
+  assert.ok(!P3.sameShape({...ref,va:"<img src=x onerror=alert(1)>"},ref));
+  assert.ok(!P3.sameShape({...ref,s:"<img src=x onerror=alert(1)>"},ref));
+  assert.ok(!P3.sameShape({...ref,s:'a"b'},ref));
+  assert.ok(!P3.sameShape({...ref,s:"a&b"},ref));
+  assert.ok(!P3.sameShape({...ref,s:"x".repeat(201)},ref));
+  assert.ok(!P3.sameShape({...ref,extra:1},ref));
+  assert.ok(!P3.sameShape({ps:1,table:[],s:"x"},ref));
+  assert.ok(!P3.sameShape({...ref,va:NaN},ref));
+  assert.ok(!P3.sameShape({...ref,va:Infinity},ref));
+  assert.ok(!P3.sameShape({...ref,table:Array(65).fill(1)},ref));
+  assert.ok(!P3.sameShape({...ref,table:["<b>"]},ref));
+  assert.ok(!P3.sameShape({...ref,table:[{a:1}]},ref));
+  assert.ok(!P3.sameShape({...ref,va:"5"},ref));
+});
+test("matchesGen rejeita valor fora do conjunto do gerador", () => {
+  const gen=()=>({alg:["FIFO","LRU"][Math.floor(Math.random()*2)],n:1});
+  assert.ok(P3.matchesGen(gen,{alg:"LRU",n:3},{enums:["alg"]}));
+  assert.ok(!P3.matchesGen(gen,{alg:"zzz",n:3},{enums:["alg"]}));
+});
+test("publicBase usa o site público fora de http(s)", () => {
+  assert.equal(P3.publicBase({protocol:"file:",origin:"null",pathname:"/C:/Users/x/index.html"}),"https://guilhermerm99.github.io/campanha-p3-so/");
+  assert.equal(P3.publicBase({protocol:"https:",origin:"https://a.io",pathname:"/p/"}),"https://a.io/p/");
+});

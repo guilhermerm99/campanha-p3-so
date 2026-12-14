@@ -359,12 +359,60 @@ function issueUrl({where,params,answer,expected,link}){
   return url;
 }
 
+/* Validação estrutural dos parâmetros vindos do link: mesmas chaves, mesmos tipos,
+   números finitos, strings curtas e sem caracteres de HTML. */
+const SAFE_STR=/^[^<>&"]{0,200}$/;
+const MAX_ARR=64, MAX_NUM=1e15;
+const kindOf=v=>v===null?"null":Array.isArray(v)?"array":typeof v;
+function safePrim(v){
+  if(typeof v==="number") return Number.isFinite(v)&&Math.abs(v)<=MAX_NUM;
+  if(typeof v==="string") return SAFE_STR.test(v);
+  return typeof v==="boolean"||v===null;
+}
+function sameShape(c,ref){
+  const k=kindOf(c); if(k!==kindOf(ref)) return false;
+  if(k==="number"||k==="string"||k==="boolean"||k==="null") return safePrim(c);
+  if(k==="array"){
+    if(c.length>MAX_ARR) return false;
+    const kinds=new Set(ref.map(kindOf));
+    return c.every(e=>{
+      const ek=kindOf(e); if(ref.length&&!kinds.has(ek)) return false;
+      if(ek==="object") return ref.some(r=>kindOf(r)==="object"&&sameShape(e,r));
+      if(ek==="array") return e.length<=MAX_ARR&&e.every(x=>kindOf(x)!=="object"&&kindOf(x)!=="array"&&safePrim(x));
+      return safePrim(e);
+    });
+  }
+  if(k==="object"){
+    const ck=Object.keys(c), rk=Object.keys(ref);
+    if(ck.length>MAX_ARR*2) return false;
+    // mapa de índices inteiros (ex.: tabela FAT): chaves livres, valores com o mesmo formato
+    if(rk.length&&rk.every(x=>/^\d+$/.test(x))){
+      const rv=ref[rk[0]];
+      return ck.every(x=>/^\d{1,6}$/.test(x)&&sameShape(c[x],rv));
+    }
+    if(ck.length!==rk.length||!rk.every(x=>Object.prototype.hasOwnProperty.call(c,x))) return false;
+    return rk.every(x=>sameShape(c[x],ref[x]));
+  }
+  return false;
+}
+/* Aceita se tiver a forma de algum p que o gerador produz; as chaves em enums
+   (strings de um conjunto fechado) também precisam ter um valor que o gerador produz. */
+function matchesGen(gen,cand,opts){
+  opts=opts||{}; const n=opts.n||120, enums=opts.enums||[];
+  const refs=[]; for(let i=0;i<n;i++) refs.push(gen());
+  if(!refs.some(r=>sameShape(cand,r))) return false;
+  return enums.every(k=>!(k in cand)||refs.some(r=>r[k]===cand[k]));
+}
+function publicBase(loc){
+  return /^https?:$/.test(loc.protocol)?loc.origin+loc.pathname:"https://guilhermerm99.github.io/campanha-p3-so/";
+}
+
 /* ============================================================ export */
 const API={
   makeRng, rndWith, pickWith, shuffleWith,
   parseNum,
   translate, multi, simulate, victimSolve, diskOrder, seekTime, clockQuantum, clockRegister, posRun, fatChain, inodeBlock, inodeMax, freeSpace, parseKB, sizeLabel,
-  encodeParams, decodeParams, issueUrl,
+  encodeParams, decodeParams, issueUrl, sameShape, matchesGen, publicBase,
   GEN,
 };
 (typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);

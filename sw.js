@@ -1,4 +1,4 @@
-const VERSION="94af9ab205ad";
+const VERSION="3ea6ff0e13b7";
 const ASSETS=[
   "./",
   "index.html",

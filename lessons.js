@@ -74,6 +74,18 @@ const LESSONS={
    P_("C-LOOK, no mesmo exemplo: 20 → 22 → 38 → 40, depois a volta até o 2, e 2 → 6 → 10. Cilindros: (40 − 20) + (10 − 2) = 28. Tempo: 28 × 6 + 18 = <b>186 ms</b>."),
    NOTE("A lista de exercícios não traz o C-LOOK com retração. O site usa a mesma regra do C-SCAN: uma retração por volta, sem contar cilindros. Se o enunciado da prova disser outra coisa, vale o enunciado."),
  ];}},
+ clock:{t:"Clock e quantum", body:()=>[
+   P_("O clock programável gera as interrupções que o SO usa para medir o tempo e dividir a CPU em quanta. Ele tem três peças: um oscilador de cristal, um contador e um registrador."),
+   h("pre",{class:"mono",style:"margin:0"},"oscilador  →  contador  ←  registrador"),
+   SUB("Das oscilações ao quantum"),
+   STEPS(["<b>Período</b> = 1 ÷ frequência. Em 500 MHz, o período é 1 ÷ 500 MHz = 2 ns.","O contador diminui a cada oscilação. Quando chega a zero, o clock gera uma interrupção.","<b>Quantum</b> = oscilações × período."]),
+   P_("Exemplo: oscilador de 500 MHz e 500 oscilações até zerar. Quantum = 500 × 2 ns = 1000 ns = <b>1 µs</b>."),
+   SUB("Os dois modos"),
+   TBL(["Modo","O que acontece ao zerar"],[["<b>Disparo único</b>","o clock gera a interrupção e para. O software recarrega o contador a cada quantum."],["<b>Onda quadrada</b>","o registrador é copiado automaticamente para o contador, e as interrupções se repetem sem o software."]]),
+   SUB("Do quantum ao registrador"),
+   P_("O valor do registrador é o número de oscilações do quantum: quantum × frequência. Em 100 MHz há 100 oscilações por µs, então um quantum de 20 ms (20.000 µs) pede 20.000 × 100 = <b>2.000.000</b>."),
+   NOTE("Cuidado com a unidade: MHz é oscilações por µs, e GHz é oscilações por ns."),
+ ]},
  niveis:{t:"Os 4 níveis do software de E/S", body:()=>[
    P_("O software de E/S é organizado em camadas. Do mais alto (perto do programa) ao mais baixo (perto do hardware):"),
    TBL(["Nível","O que faz","Pergunta-chave"],[["<b>Software de usuário</b>","faz a chamada (read, write), <b>formata</b> a E/S (printf converte para ASCII), spooling","é algo que a biblioteca do programa faz antes de chamar o SO?"],["<b>E/S independente de dispositivo</b>","interface uniforme, nomes → driver, <b>proteção</b>, <b>buffer/cache</b>, tamanho de bloco único, alocação de dispositivos, erros","vale igual para qualquer dispositivo?"],["<b>Driver</b>","código que <b>depende do hardware</b>: traduz o pedido em comandos e escreve nos registradores da controladora; calcula cilindro/trilha/setor","precisa conhecer o dispositivo específico?"],["<b>Manipulador de interrupção</b>","trata a interrupção do fim da operação e <b>desbloqueia</b> o processo","acontece quando o dispositivo avisa que terminou?"]]),

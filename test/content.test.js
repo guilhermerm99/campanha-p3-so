@@ -50,5 +50,5 @@ test("buildLessons monta todas as aulas sem DOM",()=>{
   const ids=Object.keys(L);
   assert.ok(ids.length>0);
   ids.forEach(id=>{ assert.ok(L[id].t,id); assert.ok(Array.isArray(L[id].body()),id); });
-  ["trad","multi","subst","vitima","disco","pos","fat","inode","inodemax","livres","niveis","area-mem","area-arq","area-es"].forEach(id=>assert.ok(L[id],id));
+  ["trad","multi","subst","vitima","disco","pos","fat","inode","inodemax","livres","clock","niveis","area-mem","area-arq","area-es"].forEach(id=>assert.ok(L[id],id));
 });

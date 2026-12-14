@@ -175,6 +175,12 @@ function freeSpace({diskBytes,block,addr,free}){
   return {total,bitmapBlocks,perBlock,listBlocks,smaller};
 }
 
+/* ---- clock e quantum: período = 1/frequência; quantum = oscilações × período.
+   Com mhz em MHz, o período é 1/mhz µs, então ns = osc×1000/mhz, µs = osc/mhz e ms = osc/(1000×mhz). */
+function clockQuantum({mhz,osc}){ return {ns:osc*1000/mhz, us:osc/mhz, ms:osc/(1000*mhz)}; }
+/* valor do registrador de espera = quantum em µs × frequência em MHz (oscilações no quantum) */
+function clockRegister({mhz,quantumUs}){ return quantumUs*mhz; }
+
 /* ============================================================ geradores
    Cada um é (rand, ...args) → p, no formato que o render do treino espera. */
 const GEN={};
@@ -265,6 +271,23 @@ GEN.livres=function(rand){
   return {diskBytes, block, addr:4, free:Math.max(1,Math.round(total*pick([1,0.5,0.1,0.01,0.001])))};
 };
 
+// quantum: o resultado é inteiro ≥ 1 na unidade pedida (osc sai do valor alvo). ns só com mhz ≥ 50; ms só com mhz ≤ 100.
+// registro: quantum em µs ou ms (inteiro) e valor = quantumUs × mhz, inteiro.
+GEN.clock=function(rand){
+  const rnd=rndWith(rand), pick=pickWith(rand);
+  const mhz=pick([1,2,50,100,500,1000]), mode=pick(["disparo único","onda quadrada"]);
+  if(rand()<0.5){
+    const units=["µs"]; if(mhz>=50) units.push("ns"); if(mhz<=100) units.push("ms");
+    const unit=pick(units); let osc;
+    if(unit==="µs") osc=rnd(1,20)*mhz;
+    else if(unit==="ms") osc=rnd(1,10)*mhz*1000;
+    else { const g=(a,b)=>b?g(b,a%b):a, step=1000/g(1000,mhz); osc=rnd(1,Math.max(1,Math.floor(2000/step)))*step*mhz/1000; }
+    return {kind:"quantum",mhz,osc,unit,mode};
+  }
+  const quantumUs=pick([10,50,100,500,1000,2000,10000,20000]);
+  return {kind:"registro",mhz,quantumUs,unit:"registrador",mode};
+};
+
 GEN.pos=function(rand){
   const rnd=rndWith(rand), pick=pickWith(rand);
   const content="AbcdefghijKLMNOPQRST"; const ops=[["open"]]; let n=rnd(3,4);
@@ -299,7 +322,7 @@ GEN.niveis=function(rand,tasks){
 const API={
   makeRng, rndWith, pickWith, shuffleWith,
   parseNum,
-  translate, multi, simulate, victimSolve, diskOrder, seekTime, posRun, fatChain, inodeBlock, inodeMax, freeSpace, parseKB, sizeLabel,
+  translate, multi, simulate, victimSolve, diskOrder, seekTime, clockQuantum, clockRegister, posRun, fatChain, inodeBlock, inodeMax, freeSpace, parseKB, sizeLabel,
   GEN,
 };
 (typeof window!=="undefined"?window:globalThis).P3=Object.assign((typeof window!=="undefined"&&window.P3)||{},API);

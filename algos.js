@@ -401,6 +401,22 @@ function matchesGen(gen,cand,opts){
   opts=opts||{}; const n=opts.n||120, enums=opts.enums||[];
   const refs=[]; for(let i=0;i<n;i++) refs.push(gen());
   if(!refs.some(r=>sameShape(cand,r))) return false;
+  // faixas: cada número (e cada comprimento de array) precisa caber no que o gerador produz, com folga de 2x
+  const num={}, len={};
+  const walk=(v,path,f)=>{
+    if(typeof v==="number") f.num(path,v);
+    else if(Array.isArray(v)){ f.len(path,v.length); v.forEach(e=>walk(e,path+"[]",f)); }
+    else if(v&&typeof v==="object") Object.keys(v).forEach(k=>walk(v[k],path+"."+(/^\d+$/.test(k)?"*":k),f));
+  };
+  const obs={num:(p,x)=>{ const o=num[p]||(num[p]={min:x,max:x}); if(x<o.min) o.min=x; if(x>o.max) o.max=x; },
+             len:(p,x)=>{ len[p]=Math.max(len[p]||0,x); }};
+  refs.forEach(r=>walk(r,"",obs));
+  let ok=true;
+  walk(cand,"",{
+    num:(p,x)=>{ const o=num[p]; if(!o){ ok=false; return; }
+      const lo=o.min>=0?0:o.min*2, hi=o.max>=0?o.max*2:0; if(x<lo||x>hi) ok=false; },
+    len:(p,x)=>{ if(x>2*(len[p]||0)) ok=false; }});
+  if(!ok) return false;
   return enums.every(k=>!(k in cand)||refs.some(r=>r[k]===cand[k]));
 }
 function publicBase(loc){
